@@ -163,6 +163,17 @@ else
   # root-owned; the same lines are on its stdout in playbook.log).
   grep -aE '^\[crash_inject .*(MARKER HIT|KILLED|RESTARTED|IN SYNC|NOT IN SYNC|CMD|STOPPED|CONTINUED|PARTITIONED|HEALED|TIMEOUT|gave up|not alive)' "$OUT/playbook.log" | tee -a "$OUT/run.log"
 fi
+# The YCSB run phase only happens inside the playbook, so once the playbook has
+# exited a launcher that is still polling will never see it: the cluster never
+# came up (e.g. redis-server missing, playbook failed in setup). Don't sit out
+# the launcher's 30-min poll and then check an empty history: fail now.
+if [ -n "$LAUNCHER_PID" ] && kill -0 "$LAUNCHER_PID" 2>/dev/null && ! grep -q "history client started" "$OUT/run.log"; then
+  kill "$LAUNCHER_PID" 2>/dev/null; LAUNCHER_PID=""
+  say "YCSB run phase never started on $CLIENT_HOST (playbook rc=$PB_RC); no history recorded, skipping lincheck"
+  grep -aoE '"stderr": "[^"]{1,200}' "$OUT/playbook.log" | head -3 | tee -a "$OUT/run.log"
+  say "OVERALL: FAIL (cluster never reached the YCSB run phase; see $OUT/playbook.log)"
+  exit 2
+fi
 wait "$LAUNCHER_PID" 2>/dev/null; LAUNCHER_PID=""
 
 # 3. stop the workload; final read pass

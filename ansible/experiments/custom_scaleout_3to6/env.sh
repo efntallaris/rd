@@ -35,7 +35,39 @@ if [ "${PROFILE:-quick}" != "full" ]; then
   export WORKLOAD="${WORKLOAD:-workloada_lin_quick_uniform}"
   export YCSB_THREADS="${YCSB_THREADS:-400}"
 fi
+if ! [[ "$ROUNDS" =~ ^[1-9][0-9]*$ ]]; then
+  echo "env.sh: ROUNDS must be a positive integer (got '$ROUNDS')" >&2; exit 2
+fi
 SCALEOUT_ROUND_SLOTS=$(( (2730 + ROUNDS - 1) / ROUNDS ))
+# Memory guard (2026-11-09). Every instance on a recipient host (3 per host)
+# pins min(ROUNDS+1, 8) landing pools + min(ROUNDS+1, 8) follower pools at
+# start-up, each sized for one round's slots. Measured from the start-up log
+# lines (LANDING-PREREG / CHAIN FOLLOWER-PREREG at 2730 slots/round):
+# 6509584640 B and 5729419264 B per pool, i.e. ~4.48 MB per slot per pool pair.
+#   ROUNDS=1: ~68 GiB/host (more than the 62.7 GiB hosts have: the panel stopped
+#   2026-11-09 runs with "redis3 ran out of memory"), 2: ~51, 3: ~46, 4: ~43, 6: ~40.
+# Refuse to start when it can't fit, instead of taking the hosts down mid-start.
+# MEM_HEADROOM_GIB (12): RAM kept for the OS, redis data, ycsb. SKIP_MEM_GUARD=1 bypasses.
+if [ "${SKIP_MEM_GUARD:-0}" != 1 ]; then
+  _pools=$(( ROUNDS + 1 < 8 ? ROUNDS + 1 : 8 ))
+  _pin_mib=$(( 3 * _pools * SCALEOUT_ROUND_SLOTS * 4483151 / 1048576 ))
+  _mem_kib=$(sudo ssh -o BatchMode=yes -o ConnectTimeout=5 redis3 "awk '/^MemTotal:/ {print \$2}' /proc/meminfo" 2>/dev/null)
+  [[ "$_mem_kib" =~ ^[0-9]+$ ]] || _mem_kib=$(awk '/^MemTotal:/ {print $2}' /proc/meminfo)
+  _budget_mib=$(( _mem_kib / 1024 - ${MEM_HEADROOM_GIB:-12} * 1024 ))
+  if [ "$_pin_mib" -gt "$_budget_mib" ]; then
+    _ok=""
+    for _r in 2 3 4 5 6 7; do
+      _p=$(( _r + 1 < 8 ? _r + 1 : 8 )); _s=$(( (2730 + _r - 1) / _r ))
+      [ $(( 3 * _p * _s * 4483151 / 1048576 )) -le "$_budget_mib" ] && { _ok=$_r; break; }
+    done
+    echo "env.sh: ROUNDS=$ROUNDS would pin ~$(( _pin_mib / 1024 )) GiB of RDMA pools per recipient host," \
+         "but the hosts have $(( _mem_kib / 1048576 )) GiB (budget $(( _budget_mib / 1024 )) GiB after ${MEM_HEADROOM_GIB:-12} GiB headroom):" \
+         "redis3-5 would run out of memory during start-up. Use ROUNDS>=${_ok:-?} (default 6)." \
+         "SKIP_MEM_GUARD=1 to override." >&2
+    exit 2
+  fi
+  unset _pools _pin_mib _mem_kib _budget_mib _ok _r _p _s
+fi
 # This replaces run_lin_scenario.sh's default -e flags (prereg sized for 1365
 # slots and three donors into one recipient). n_rounds is repeated here because
 # run_crash_scenario.sh passes n_rounds=1 and the later -e wins.

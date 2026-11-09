@@ -43,7 +43,7 @@ BUSY_RE = re.compile(r"(^|/)(ansible-playbook|crash_inject\.sh|fault_steps\.sh|r
                      r"run_lin_scenario\.sh|run_crash_scenario\.sh|scaleout_pairs\.py)$")
 # Env variables shown in the form (others go in the free "more env" box).
 ENV_FIELDS = [
-    ("ROUNDS", "rounds per pair"), ("SCALEOUT_MODE", "pairwise / sequential / pipelined / parallel"),
+    ("ROUNDS", "rounds per pair (default 6; 3to6 needs >= 3, fewer runs redis3-5 out of memory)"), ("SCALEOUT_MODE", "pairwise / sequential / pipelined / parallel"),
     ("CHUNK_SLOTS", "slots per announced chunk"), ("CHUNK_ARM_COUNT", "S1/S6 arm count"),
     ("ELECTION_TIMEOUT_MS", "Raft election timeout"), ("PROFILE", "quick (300k) / full (snapshot)"),
     ("DATASET_SNAPSHOT", "PROFILE=full only"), ("WORKLOAD", "YCSB workload file"),

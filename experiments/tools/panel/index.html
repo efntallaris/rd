@@ -1480,7 +1480,8 @@ function renderTopoView(o) {
     s += card(600, 392, p.r, "recipient", rl, br, "arrived");
     dh.forEach((h, j) => s += node(DX[j], cy, h, p.d, hk, ""));
     rh.forEach((h, j) => s += node(RX[j], cy, h, p.r, hk, rl ? (j ? "F" + j : "") : "", p.rounds.length ? Array.from({ length: Math.max(p.N, p.rounds.length) }, (_, i) => p.rounds[i]) : null));
-    // chain hops: leader -> F1 -> F2
+    // chain hops: leader -> F1 -> F2, drawn only while that hop is replicating
+    // (or broken: the next replica is down); idle hops are not drawn.
     for (let j = 0; j + 1 < rh.length; j++) {
       const a = rh[j], b = rh[j + 1];
       let active = false;
@@ -1489,6 +1490,7 @@ function renderTopoView(o) {
         active = M.live && ta && (!tb ? M.now - ta < (o.src.at ? 3 : 8) : recent(tb));
       }
       const deadB = M.inst(b, p.r.id) === false;
+      if (!active && !deadB) continue;
       s += link(`M${RX[j] + NR + 4},${cy} L${RX[j + 1] - NR - 6},${cy}`, hk, active && !deadB, { bad: deadB, dash: deadB ? "4 4" : "", n: 2 });
     }
     // the RDMA transfer: donor leader -> recipient leader
