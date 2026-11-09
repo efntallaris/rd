@@ -540,6 +540,10 @@ public class RedisClient extends DB {
    *  already have committed can re-apply it later, which a linearizability
    *  checker reports as a violation the server never made. */
   private boolean retryAmbiguous = true;
+  /** redis.read.retry.ms (default 15000, the same ~15 s budget as a write's
+   *  execForSlot loop). How long a YCSB read keeps retrying while a leg of the
+   *  read is unavailable (donor or recipient leader dead / no leader yet). */
+  private long readRetryMs = 15000;
   private Outcome lastOutcome = Outcome.OK;
 
   public Outcome lastOutcome() {
@@ -573,6 +577,7 @@ public class RedisClient extends DB {
     }
     seedHostPort = new HostAndPort(host, port);
     retryAmbiguous = Boolean.parseBoolean(props.getProperty("redis.retry.ambiguous", "true"));
+    readRetryMs = Long.parseLong(props.getProperty("redis.read.retry.ms", "15000"));
 
     boolean clusterEnabled = Boolean.parseBoolean(props.getProperty(CLUSTER_PROPERTY));
     if (clusterEnabled) {
@@ -1420,7 +1425,24 @@ public class RedisClient extends DB {
       return Status.OK;
     }
 
+    /* A double read fails (UNKNOWN) while the donor or the recipient leader is
+     * dead or not yet re-elected (readCore). Retry until both legs answer, as
+     * writes do in execForSlot, instead of giving up at once: the read then
+     * waits out the failover, so the outage shows as higher READ latency, not
+     * as fast READ-FAILED ops that drop out of the READ latency series (S1/S2
+     * 2026-11-09: READ avg stayed 1-5 ms through the crash while ~400 reads
+     * failed after ~0.3 s; UPDATE, which retries, rose to 17-33 ms). Reads have
+     * no side effects, so retrying is always safe. readCore re-routes on every
+     * attempt (followDonorLeaderChange, slot cache from the donor's reply). */
+    long deadline = System.nanoTime() + readRetryMs * 1_000_000L;
     OpResult r = readCore(key);
+    while (r.outcome == Outcome.UNKNOWN && System.nanoTime() < deadline) {
+      try { Thread.sleep(5); } catch (InterruptedException ie) {
+        Thread.currentThread().interrupt();
+        break;
+      }
+      r = readCore(key);
+    }
     if (r.outcome != Outcome.OK || r.value == null) return Status.ERROR;
     result.put(resultField, new StringByteIterator(r.value));
     return Status.OK;

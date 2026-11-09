@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # ---------------------------------------------------------------------------
-# setup_cluster.sh [--check] [--force]
+# setup_cluster.sh [--check] [--force] [--stamp-current]
 #
 # Makes a cluster ready to run experiments: checks every build artifact the
-# experiments need and builds ONLY what is missing. Safe to run any time; on a
+# experiments need and builds ONLY what is missing or OUT OF DATE (each build
+# records a hash of its source tree next to the artifact; a source change since
+# the last build triggers a rebuild, so runs never use a stale client/server). Safe to run any time; on a
 # set-up cluster it is a ~2 s no-op. A fresh CloudLab cluster has none of these,
 # and every playbook then fails with "redis-server: No such file or directory".
 #
@@ -16,6 +18,9 @@
 #
 #   --check   only report; exit 0 if everything is there, 1 if not (no changes)
 #   --force   rebuild everything, even what is present
+#   --stamp-current  record the current source hashes as built, without building
+#             (after building by hand, e.g. deploy_redis.sh, so the next run
+#             does not rebuild it again)
 # Env: INVENTORY (default inventory_scale3to6.ini: covers redis0..5 + ycsb0..1),
 #      REDIS_HOSTS (redis0..5), YCSB_HOSTS (ycsb0 ycsb1), GO_VERSION (1.23.4)
 #
@@ -36,7 +41,8 @@ for a in "$@"; do
   case "$a" in
     --check) MODE=check ;;
     --force) FORCE=1 ;;
-    *) echo "usage: $0 [--check] [--force]" >&2; exit 1 ;;
+    --stamp-current) MODE=stamp ;;
+    *) echo "usage: $0 [--check] [--force] [--stamp-current]" >&2; exit 1 ;;
   esac
 done
 
@@ -47,6 +53,17 @@ RAFT_SO=$(gv redisraft_module); RAFT_SO="${RAFT_SO:-$R/redisraft/redisraft.so}"
 YCSB_DIR=$(gv ycsb_dir); YCSB_DIR="${YCSB_DIR:-/users/entall/ycsb_client}"
 WL_DIR="$R/workloads"
 LINCHECK="$R/lincheck/lincheck"
+# Source hashes (of the controller's tree, the one every build is made from).
+src_hash() { (cd "$R" && find "$@" -path '*/target' -prune -o -path '*/build' -prune -o -type f \( -name '*.c' -o -name '*.h' -o -name '*.def' \
+  -o -name 'Makefile*' -o -name '*.java' -o -name 'pom.xml' -o -name 'CMakeLists.txt' -o -name '*.go' -o -name 'go.mod' -o -name 'go.sum' \) \
+  ! -name release.h -print0 2>/dev/null | sort -z | xargs -0 sha1sum) | sha1sum | cut -c1-16; }
+H_REDIS=$(src_hash redis/src)
+H_RAFT=$(src_hash redisraft/src redisraft/CMakeLists.txt)
+H_YCSB=$(src_hash ycsb_client)
+H_LIN=$(src_hash lincheck/main.go lincheck/go.mod lincheck/go.sum)
+ST_REDIS="$LOCAL_SETUP/.src_hash"; ST_RAFT="$RAFT_SO.src_hash"; ST_YCSB="$YCSB_DIR/.src_hash"; ST_LIN="$LINCHECK.src_hash"
+fresh() { echo "test \"\$(cat '$1' 2>/dev/null)\" = '$2'"; }   # remote test: stamp matches
+stamp() { local f="$1" hv="$2" h; shift 2; for h in "$@"; do $SSH "$h" "echo $hv > '$f'" </dev/null || return 1; done; }
 
 say() { echo "[setup $(date -u +%H:%M:%S)] $*"; }
 # hosts_missing <test command> <hosts...>: prints hosts where the test fails
@@ -64,23 +81,28 @@ declare -A MISSING
 check_all() {
   MISSING=()
   local m
-  m=$(hosts_missing "test -x '$REDIS_SERVER'" $REDIS_HOSTS | xargs); [ -n "$m" ] && MISSING[redis]="$m"
-  m=$(hosts_missing "test -s '$RAFT_SO'" $REDIS_HOSTS | xargs);       [ -n "$m" ] && MISSING[redisraft]="$m"
-  m=$(hosts_missing "test -d '$YCSB_DIR/lib' && test -d '$YCSB_DIR/redis-binding/lib'" $YCSB_HOSTS | xargs); [ -n "$m" ] && MISSING[ycsb]="$m"
+  m=$(hosts_missing "test -x '$REDIS_SERVER' && $(fresh "$ST_REDIS" "$H_REDIS")" $REDIS_HOSTS | xargs); [ -n "$m" ] && MISSING[redis]="$m"
+  m=$(hosts_missing "test -s '$RAFT_SO' && $(fresh "$ST_RAFT" "$H_RAFT")" $REDIS_HOSTS | xargs);       [ -n "$m" ] && MISSING[redisraft]="$m"
+  m=$(hosts_missing "test -d '$YCSB_DIR/lib' && test -d '$YCSB_DIR/redis-binding/lib' && $(fresh "$ST_YCSB" "$H_YCSB")" $YCSB_HOSTS | xargs); [ -n "$m" ] && MISSING[ycsb]="$m"
   m=$(hosts_missing "test -s '$WL_DIR/workloada_lin_quick'" $YCSB_HOSTS | xargs); [ -n "$m" ] && MISSING[workloads]="$m"
-  [ -x "$LINCHECK" ] || MISSING[lincheck]="$(hostname -s)"
+  { [ -x "$LINCHECK" ] && [ "$(cat "$ST_LIN" 2>/dev/null)" = "$H_LIN" ]; } || MISSING[lincheck]="$(hostname -s)"
   [ ${#MISSING[@]} -eq 0 ]
 }
 report() {
   local k
   for k in redis redisraft ycsb workloads lincheck; do
-    [ -n "${MISSING[$k]:-}" ] && printf '  %-10s missing on: %s\n' "$k" "${MISSING[$k]}"
+    [ -n "${MISSING[$k]:-}" ] && printf '  %-10s missing or out of date on: %s\n' "$k" "${MISSING[$k]}"
   done
 }
 unreachable() { [[ " ${MISSING[*]:-} " == *"(unreachable)"* ]]; }
 
+if [ "$MODE" = stamp ]; then
+  stamp "$ST_REDIS" "$H_REDIS" $REDIS_HOSTS && stamp "$ST_RAFT" "$H_RAFT" $REDIS_HOSTS && stamp "$ST_YCSB" "$H_YCSB" $YCSB_HOSTS \
+    && echo "$H_LIN" | sudo tee "$ST_LIN" >/dev/null && say "stamped redis=$H_REDIS redisraft=$H_RAFT ycsb=$H_YCSB lincheck=$H_LIN"
+  exit $?
+fi
 if check_all && [ $FORCE -eq 0 ]; then
-  say "cluster ready (redis, redisraft, ycsb, workloads, lincheck present)"
+  say "cluster ready (redis, redisraft, ycsb, workloads, lincheck present and built from the current source)"
   exit 0
 fi
 if [ "$MODE" = check ]; then
@@ -104,8 +126,11 @@ build_redis() {
       "$R/redis/src/" "root@$h:$R/redis/src/" || { echo "rsync to $h failed"; return 1; }
   done
   pb tasks/teardown/kill_processes.yml >/dev/null
-  pb tasks/build/build_redis_custom.yml -e redis_variant=custom
+  pb tasks/build/build_redis_custom.yml -e redis_variant=custom || return 1
+  stamp "$ST_REDIS" "$H_REDIS" $REDIS_HOSTS
 }
+build_raft() { pb tasks/build/build_redisraft.yml || return 1; stamp "$ST_RAFT" "$H_RAFT" $REDIS_HOSTS; }
+build_ycsb() { pb tasks/build/build_ycsb.yml || return 1; stamp "$ST_YCSB" "$H_YCSB" $YCSB_HOSTS; }
 build_lincheck() {
   if [ ! -x "$GO_SDK/bin/go" ]; then
     local t; t=$(mktemp -d)
@@ -118,7 +143,8 @@ build_lincheck() {
   local b; b=$(mktemp -d)
   cp "$R/lincheck/main.go" "$R/lincheck/go.mod" "$R/lincheck/go.sum" "$b/" || return 1
   (cd "$b" && PATH="$GO_SDK/bin:$PATH" GOFLAGS=-mod=mod go build -o lincheck .) || return 1
-  sudo install -o root -g root -m 755 "$b/lincheck" "$LINCHECK" && rm -rf "$b"
+  sudo install -o root -g root -m 755 "$b/lincheck" "$LINCHECK" && rm -rf "$b" || return 1
+  echo "$H_LIN" | sudo tee "$ST_LIN" >/dev/null
 }
 copy_workloads() {
   local h
@@ -128,8 +154,8 @@ copy_workloads() {
 }
 
 [ -n "${MISSING[redis]:-}" ]     && step "redis-server (rsync src + build on all redis hosts, a few min)" build_redis
-[ -n "${MISSING[redisraft]:-}" ] && step "redisraft.so (build + distribute)" pb tasks/build/build_redisraft.yml
-[ -n "${MISSING[ycsb]:-}" ]      && step "YCSB client (maven build on ycsb hosts, a few min)" pb tasks/build/build_ycsb.yml
+[ -n "${MISSING[redisraft]:-}" ] && step "redisraft.so (build + distribute)" build_raft
+[ -n "${MISSING[ycsb]:-}" ]      && step "YCSB client (maven build on ycsb hosts, a few min)" build_ycsb
 step "workload files -> ycsb hosts" copy_workloads
 [ -n "${MISSING[lincheck]:-}" ]  && step "lincheck checker (go build)" build_lincheck
 
