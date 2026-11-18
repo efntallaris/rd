@@ -666,12 +666,20 @@ static pthread_mutex_t g_tombstones_mu = PTHREAD_MUTEX_INITIALIZER;
 static _Atomic long    g_tombstones_n = 0;
 static _Atomic unsigned char g_tomb_slot[CLUSTER_SLOTS];
 static _Atomic int     g_tomb_slots_in_session = 0;
+/* FIX 2026-11-12: sticky -- set at the first MGN_RECP_TXN_START this node ever
+ * applies, never cleared. g_tomb_slots_in_session drops to 0 in the gaps between
+ * batches, and an earlier attempt keyed the handover test on it: the test then
+ * switched off in those gaps and let writes through for ranges the donor still
+ * owned (one such write at t=17.573 produced a divergent copy that reads later
+ * served). A donor never applies RECP_TXN_START, so this stays 0 there. */
+static _Atomic int     g_mig_recipient = 0;
 /* Tombstones currently held per slot. The merge checks every key it installs;
  * with one global count it took g_tombstones_mu for each of them as soon as any
  * key anywhere had been deleted (17 of 64 sampled pool-worker stacks in
  * rdmaTombstoneHas). A slot with no tombstone needs no lookup. Read and written
  * under the slot's write lock like the set itself. */
 static _Atomic int     g_tomb_cnt[CLUSTER_SLOTS];
+
 static dictType tombstoneDictType = {
     .hashFunction  = dictSdsHash,
     .keyCompare    = dictSdsKeyCompare,
@@ -682,15 +690,34 @@ void rdmaTombstoneAdd(sds key) {
     if (atomic_load_explicit(&g_tomb_slots_in_session, memory_order_relaxed) == 0) return;
     int slot = keyHashSlot(key, sdslen(key));
     pthread_mutex_lock(&g_tombstones_mu);
-    /* Checked under the mutex: the session close clears the slot under it too,
-     * so no tombstone is added after the slot's set was dropped. */
-    if (atomic_load(&g_tomb_slot[slot]) != TOMB_SLOT_NONE) {
-        if (g_tombstones == NULL) g_tombstones = dictCreate(&tombstoneDictType);
-        if (dictFind(g_tombstones, key) == NULL) {
-            dictAdd(g_tombstones, sdsdup(key), NULL);
-            atomic_fetch_add_explicit(&g_tombstones_n, 1, memory_order_relaxed);
-            atomic_fetch_add_explicit(&g_tomb_cnt[slot], 1, memory_order_relaxed);
-        }
+    /* FIX 2026-11-11: record the delete for ANY slot while a migration is in
+     * flight on this node, not only one whose own batch has opened its session.
+     *
+     * A recipient advertises its whole target range from cluster creation and
+     * receives it one batch at a time, so it takes deletes for batches whose
+     * session has not opened. Measured on a 5-replica HEALTHY run: 201 of 277
+     * deletes landed in that window and left no tombstone, and a further 88 were
+     * for keys a plain SET had already created locally (a correct delete, but
+     * still untombstoned). Either way rdmaTombstoneHas() then says "no", the GET
+     * slot-meta comes back flags=0, the client's nil is non-authoritative, and
+     * resolveRecipientMiss serves the donor's frozen copy -- a deleted key
+     * resurrected as a stale read (donorfb:rflags=0 on every one measured).
+     *
+     * Deliberately NOT done by widening the session window itself: g_tomb_slot[]
+     * also drives rdmaKeyNeedsDonor, so marking the range ACTIVE would make the
+     * admission gate reject DEL/RMW across the whole unreceived range -- the
+     * TRYAGAIN storm this avoids. Recording a tombstone costs no liveness.
+     *
+     * GC is unchanged and still correct: tombstoneGcRange drops a slot's set
+     * once that slot is CLOSING and merged, which every slot of the recipient's
+     * range reaches when its own batch completes. The global in-session test
+     * above still bounds this to a node with a migration actually in flight, so
+     * a donor or an idle cluster records nothing. */
+    if (g_tombstones == NULL) g_tombstones = dictCreate(&tombstoneDictType);
+    if (dictFind(g_tombstones, key) == NULL) {
+        dictAdd(g_tombstones, sdsdup(key), NULL);
+        atomic_fetch_add_explicit(&g_tombstones_n, 1, memory_order_relaxed);
+        atomic_fetch_add_explicit(&g_tomb_cnt[slot], 1, memory_order_relaxed);
     }
     pthread_mutex_unlock(&g_tombstones_mu);
 }
@@ -746,6 +773,7 @@ static void tombstoneGcRange(int lo, int hi) {
 /* MGN_RECP_TXN_START applied for slots [lo,hi]. The redisraft module calls this
  * and rdmaTombstoneSessionDone from its apply path (weak symbols). */
 void rdmaTombstoneSessionStart(int lo, int hi) {
+    atomic_store_explicit(&g_mig_recipient, 1, memory_order_relaxed);
     if (lo < 0) lo = 0;
     if (hi >= CLUSTER_SLOTS) hi = CLUSTER_SLOTS - 1;
     pthread_mutex_lock(&g_tombstones_mu);
@@ -795,17 +823,62 @@ static void rdmaTombstoneSlotMerged(int slot) {
  * client from the GET slot-meta flags. */
 static int rdmaKeyNeedsDonor(client *c, robj *key) {
     int slot = keyHashSlot(key->ptr, sdslen(key->ptr));
-    if (atomic_load(&g_tomb_slot[slot]) == TOMB_SLOT_NONE) return 0;   /* not in session */
+    /* FIX 2026-11-11: this used to decline for any slot whose own migration
+     * batch had not opened its session:
+     *
+     *     if (atomic_load(&g_tomb_slot[slot]) == TOMB_SLOT_NONE) return 0;
+     *
+     * But the recipient advertises its whole target range from cluster creation,
+     * so it takes DEL/RMW for batches it has not received, and there a DEL
+     * executes against an absent key and REPLIES 0 although the donor still
+     * holds the current value (measured: lin:9:2, read c17-327 from the donor at
+     * t=15.211, DEL -> 0 on the recipient at t=15.675).
+     *
+     * Dropping that test costs TRYAGAIN only for keys that are genuinely absent
+     * on an unmerged slot, because the tests below still require the slot
+     * unmerged, the key untombstoned and absent locally. The caller has already
+     * established that a migration is in flight on this node, which is never
+     * true on a donor. */
     if (rdmaInvSlotFullyMerged(slot)) return 0;
     if (rdmaTombstoneHas(key->ptr)) return 0;
     return lookupKeyReadWithFlags(c->db, key, LOOKUP_NOEFFECTS) == NULL;
 }
 
+/* FIX 2026-11-12: has the donor handed this slot over to us yet?
+ *
+ * A recipient advertises its whole target range from cluster creation, but the
+ * donor releases it one batch at a time (RAFT.SHARDGROUP WRITE_FLIP). Our own
+ * session for a batch opens within ~6 ms of that flip, so this is a local and
+ * accurate answer to "are writes for this slot mine".
+ *
+ * Until then the DONOR still owns and serves the slot, and accepting a write
+ * here creates a SECOND live copy: measured as two consecutive DELs both
+ * replying 1 with no write between them (lin:195:3, slot 2690, batch 4 -- writes
+ * landed here from t=15.6 s while that range did not flip until t=19.65 s).
+ *
+ * Three guards, each needed:
+ *   g_mig_recipient   - sticky, so the test survives the gaps between batches
+ *                       where g_tomb_slots_in_session is 0 (the bug in the first
+ *                       attempt). Never true on a donor.
+ *   rdmaSlotLocallyOwned - bounds it to slots we advertise, so a misrouted key
+ *                       still gets the module's -MOVED instead of a TRYAGAIN loop.
+ *   session/merged    - the actual handover signal. */
+static int rdmaSlotNotHandedOver(int slot) {
+    if (!atomic_load_explicit(&g_mig_recipient, memory_order_relaxed)) return 0;
+    if (slot < 0 || slot >= CLUSTER_SLOTS) return 0;
+    if (rdmaSlotLocallyOwned != NULL && !rdmaSlotLocallyOwned(slot)) return 0;
+    if (atomic_load(&g_tomb_slot[slot]) != TOMB_SLOT_NONE) return 0;  /* session open */
+    return !rdmaInvSlotFullyMerged(slot);                             /* already ours */
+}
+
 int rdmaRejectUnmergedRmw(client *c) {
-    if (atomic_load_explicit(&g_tomb_slots_in_session, memory_order_relaxed) == 0) return 0;
+    int in_session = atomic_load_explicit(&g_tomb_slots_in_session, memory_order_relaxed) != 0;
+    int recipient  = atomic_load_explicit(&g_mig_recipient, memory_order_relaxed) != 0;
+    if (!in_session && !recipient) return 0;
     if (c->argc < 2) return 0;
     const char *name = c->argv[0]->ptr;
     int first = 1, last = 1, step = 1;   /* key argv positions */
+    int rmw_op = 1;   /* 0 = plain overwrite: handed-over test only */
     if (!strcasecmp(name, "del") || !strcasecmp(name, "unlink")) {
         last = c->argc - 1;
     } else if (!strcasecmp(name, "set")) {
@@ -816,7 +889,7 @@ int rdmaRejectUnmergedRmw(client *c) {
             if (!strcasecmp(o, "nx") || !strcasecmp(o, "xx") || !strcasecmp(o, "get") ||
                 !strcasecmp(o, "keepttl") || !strcasecmp(o, "ifeq")) rmw = 1;
         }
-        if (!rmw) return 0;
+        if (!rmw) rmw_op = 0;
     } else if (!(!strcasecmp(name, "incr") || !strcasecmp(name, "decr") ||
                  !strcasecmp(name, "incrby") || !strcasecmp(name, "decrby") ||
                  !strcasecmp(name, "incrbyfloat") || !strcasecmp(name, "append") ||
@@ -828,7 +901,12 @@ int rdmaRejectUnmergedRmw(client *c) {
         return 0;
     }
     for (int j = first; j <= last && j < c->argc; j += step) {
-        if (rdmaKeyNeedsDonor(c, c->argv[j])) return 1;   /* caller replies TRYAGAIN */
+        robj *k = c->argv[j];
+        /* Not handed over -> refuse EVERY write, plain SET included. The plain
+         * SET is what creates the divergent copy, so exempting it (as the old
+         * RMW-only gate did) leaves the bug open. */
+        if (rdmaSlotNotHandedOver(keyHashSlot(k->ptr, sdslen(k->ptr)))) return 1;
+        if (in_session && rmw_op && rdmaKeyNeedsDonor(c, k)) return 1;  /* TRYAGAIN */
     }
     return 0;
 }

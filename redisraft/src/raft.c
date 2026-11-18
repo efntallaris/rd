@@ -2801,6 +2801,24 @@ void handleBeforeSleep(RedisRaftCtx *rr)
  * Return type is `int` (not slotMigState) so the module doesn't need to
  * include core Redis's cluster.h. Wire-compatible values:
  * 0=STABLE, 1=MIGRATING, 2=MIGRATED. */
+/* AqRaft 2026-11-12: does this node's LOCAL shardgroup advertise `slot`?
+ * Registered on the core's rdmaSlotLocallyOwned hook; see cluster.h. Reads
+ * stable_slots_map (do we serve it), NOT write_redirect_slots_map (have writes
+ * flipped) -- a recipient advertises its target range long before the data for
+ * it arrives, which is exactly the window the caller needs to cover. */
+int redisraftSlotLocallyOwned(int slot)
+{
+    if (slot < 0 || slot >= REDIS_RAFT_HASH_SLOTS) {
+        return 0;
+    }
+    ShardingInfo *si = redis_raft.sharding_info;
+    if (si == NULL) {
+        return 0;
+    }
+    ShardGroup *sg = si->stable_slots_map[slot];
+    return (sg != NULL && sg->local) ? 1 : 0;
+}
+
 int redisraftSlotMigStateOverride(int slot, char *peer_out, size_t peer_out_sz)
 {
     if (peer_out && peer_out_sz > 0) peer_out[0] = '\0';

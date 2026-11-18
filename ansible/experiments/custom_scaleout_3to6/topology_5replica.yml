@@ -1,0 +1,122 @@
+# 3 -> 6 scale-out with a FIVE-REPLICA recipient for pair A (sg4).
+# Pass with: -e @experiments/custom_scaleout_3to6/topology_5replica.yml
+#
+# Why this file exists: Q1-Q4 (the commit point at quorum 5) first ran on
+# inventory_5replica.ini, which is the OLD single-recipient layout -- 3 donors into ONE
+# recipient, no concurrent pairs, and ycsb0/ycsb1 doubling as replicas. Those results are
+# valid for the quorum claim but are NOT comparable to the S1-S13 numbers. This topology
+# keeps the real 3 -> 6 shape (three donor/recipient pairs migrating pairwise, ycsb0/ycsb1
+# as pure load generators) and widens ONLY sg4, which is the group every Q scenario kills.
+#
+# sg5 and sg6 stay 3-wide on purpose: the Q scenarios never touch them, and keeping them
+# at 3 preserves the pairwise concurrency that makes the run comparable to the S suite.
+#
+# PLACEMENT: sg4's two extra members go on redis0 and redis1 -- SAME hosts and SAME inventory
+# (inventory_scale3to6.ini) as the 3-replica baseline, so a 3-vs-5 comparison differs in exactly
+# one thing: the size of sg4. ycsb0/ycsb1 are NOT used; redis will not start there at all (the
+# playbook's ycsb hosts are not redis_nodes, and forcing them in via inventory_scale3to6_5rep.ini
+# left them with no redis-server running -- which then SEGFAULTED the donor, see below).
+#
+# PORT. Every redis host already runs 8000/8001/8002 (sg1/sg2/sg3 on redis0-2, sg4/sg5/sg6 on
+# redis3-5), so a fourth instance needs a fourth port: sg4 moves to 8003. Nothing keys off that
+# number -- postcheck reads it from AQ_TOPOLOGY and the scenarios address instances by group name.
+#
+# KNOWN ISSUE with this placement (2026-11-11): the cluster comes up correctly -- postcheck
+# reported "sg4: 5 live replicas identical" and all ranges durable -- but a NO-FAULT HEALTHY run
+# failed lincheck with 30/200 keys VIOLATING, lost=false: stale reads, the client slot-resolution
+# hazard topology.yml warns about. Under investigation; a run on this topology is not trustworthy
+# until HEALTHY passes lincheck.
+#
+# WHY NOT ycsb0/ycsb1: redis never starts there, so sg4 silently had 3 members, and the donor
+# then called ibv_post_send() on a NULL queue pair in rdmaReshardTransferHelper and died with
+# SIGSEGV. That missing NULL guard is a real bug worth fixing on its own.
+#
+# Instances per host: redis0 4, redis1 4, redis2 3, redis3 3, redis4 3, redis5 3 = 20.
+scaleout_slots_per_source: 2730
+
+raft_election_timeout: 1000
+raft_request_timeout: 100
+
+redisraft_shardgroups:
+  - id: sg1
+    role: donor
+    recipient: sg4
+    port: 8000
+    rdma_port: 17777
+    slot_config: "0:5460"
+    nodes:
+      - host: redis0
+        raft_id: 1
+      - host: redis1
+        raft_id: 2
+      - host: redis2
+        raft_id: 3
+  - id: sg2
+    role: donor
+    recipient: sg5
+    port: 8001
+    rdma_port: 17778
+    slot_config: "5461:10921"
+    nodes:
+      - host: redis1
+        raft_id: 1
+      - host: redis2
+        raft_id: 2
+      - host: redis0
+        raft_id: 3
+  - id: sg3
+    role: donor
+    recipient: sg6
+    port: 8002
+    rdma_port: 17779
+    slot_config: "10922:16383"
+    nodes:
+      - host: redis2
+        raft_id: 1
+      - host: redis0
+        raft_id: 2
+      - host: redis1
+        raft_id: 3
+  # sg4: FIVE replicas. Leader redis3, chain redis3 -> redis4 -> redis5 -> redis0 -> redis1.
+  # Majority = 3, so "leader + one follower" (Q2) is NOT a majority -- the state that
+  # cannot be built at n=3.
+  - id: sg4
+    role: recipient
+    port: 8003
+    rdma_port: 17777
+    slot_config: "0:2729"
+    nodes:
+      - host: redis3
+        raft_id: 1
+      - host: redis4
+        raft_id: 2
+      - host: redis5
+        raft_id: 3
+      - host: redis0
+        raft_id: 4
+      - host: redis1
+        raft_id: 5
+  - id: sg5
+    role: recipient
+    port: 8001
+    rdma_port: 17778
+    slot_config: "5461:8190"
+    nodes:
+      - host: redis4
+        raft_id: 1
+      - host: redis5
+        raft_id: 2
+      - host: redis3
+        raft_id: 3
+  - id: sg6
+    role: recipient
+    port: 8002
+    rdma_port: 17779
+    slot_config: "10922:13651"
+    nodes:
+      - host: redis5
+        raft_id: 1
+      - host: redis3
+        raft_id: 2
+      - host: redis4
+        raft_id: 3

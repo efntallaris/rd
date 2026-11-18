@@ -155,6 +155,12 @@ extern int (*rdmaSlotMigStateOverride)(int slot,
                                        char *peer_out,
                                        size_t peer_out_sz);
 
+/* AqRaft 2026-11-12: does this node's local shardgroup advertise `slot`? Set by
+ * the redisraft module at load; NULL without it. Bounds rdmaSlotNotHandedOver to
+ * slots we actually serve, so a misrouted key still gets -MOVED rather than a
+ * TRYAGAIN loop. Reads ShardingInfo.stable_slots_map[slot]->local. */
+extern int (*rdmaSlotLocallyOwned)(int slot);
+
 /* Reply helper: append `[state, peer_endpoint, value_or_nil]` as a 3-element
  * array on the wire. Used by GET / GETEX when server.slot_meta_reply is on.
  * `value` may be NULL (writes a nil bulk). */

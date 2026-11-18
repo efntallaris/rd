@@ -1164,6 +1164,9 @@ void slotMigStateSet(int slot, slotMigState state, const char *peer_endpoint) {
  * to include core Redis's cluster.h enum. */
 int (*rdmaSlotMigStateOverride)(int, char *, size_t) = NULL;
 
+/* AqRaft 2026-11-12: see cluster.h. Set by the redisraft module at load. */
+int (*rdmaSlotLocallyOwned)(int) = NULL;
+
 slotMigState slotMigStateGet(int slot, char *peer_out, size_t peer_out_sz) {
     if (server.cluster == NULL) {
         if (rdmaSlotMigStateOverride != NULL) {

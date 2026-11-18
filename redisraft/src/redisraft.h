@@ -1013,6 +1013,7 @@ void applyWriteFlip(RedisRaftCtx *rr, raft_entry_t *entry, RaftReq *req);
  * written as "host:port" when the slot has a write-redirect entry, or
  * "" when STABLE. */
 int redisraftSlotMigStateOverride(int slot, char *peer_out, size_t peer_out_sz);
+int redisraftSlotLocallyOwned(int slot);
 ShardGroup *GetShardGroupById(RedisRaftCtx *rr, const char *id);
 
 /* join.c */

@@ -124,6 +124,28 @@ public class RedisClient extends DB {
    * (sg4) lives on different hosts, so a non-donor SHARED_PEER == the recipient. */
   private static final java.util.Set<String> DONOR_HOSTS =
       java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+  /* FIX 2026-11-12: donor/recipient must be decided per ENDPOINT, not per host.
+   *
+   * DONOR_HOSTS used to hold bare hostnames. In topology_5replica.yml sg4's two
+   * extra members sit on redis0 and redis1 -- which are also donor hosts (sg1 on
+   * redis0:8000, sg2 on redis1:8001) -- so 10.10.1.2:8003, a RECIPIENT endpoint,
+   * tested as a donor. In readCore that sets ownerIsDonor and skips
+   * resolveRecipientMiss, so the recipient's nil is returned as the answer
+   * instead of being resolved from the donor: a read reports a key absent that
+   * demonstrably exists.
+   *
+   * Only reachable when sg4's leader is redis0/redis1, i.e. after a failover --
+   * which is why HEALTHY passes 6/6 and S1 (recipient leader crash) failed with
+   * 7 violations, breaking at `get -> nil` t=19.555 from 10.10.1.2:8003.
+   * At 3 replicas sg4 and the donors are on disjoint hosts, so it never fires. */
+  private static String ep(HostAndPort hp) {
+    return hp.getHost() + ":" + hp.getPort();
+  }
+
+  private static boolean isDonorEp(HostAndPort hp) {
+    return hp != null && DONOR_HOSTS.contains(ep(hp));
+  }
   // AqRaft: hosts that recently failed to connect (e.g. a crash-killed leader).
   // A dead host must never be (re)pinned as a slot's write target, or ~1/N of
   // writes stall on it forever after a leader crash. Cleared on reconnect.
@@ -288,7 +310,7 @@ public class RedisClient extends DB {
        * to sg4, so a donor-only union yields exactly the migrated ranges.
        * sg4's replicas stay in POLL_TARGETS for leader discovery but must
        * not drive collapse. */
-      boolean targetIsDonor = DONOR_HOSTS.contains(target.getHost());
+      boolean targetIsDonor = isDonorEp(target);
       /* AqRaft dead-leader failover (S1 recipient-leader crash): when we
        * poll a RECIPIENT node reporting ITSELF as owner of this range (a
        * promoted sg4 leader), fail over any slot whose CURRENT owner is a
@@ -304,7 +326,7 @@ public class RedisClient extends DB {
         for (int fs = startSlot; fs <= endSlot && fs < 16384; fs++) {
           HostAndPort fcur = SHARED_PEER[fs];
           if (fcur != null && !fcur.equals(owner) && unresponsive(fcur)
-              && !DONOR_HOSTS.contains(fcur.getHost())) {
+              && !isDonorEp(fcur)) {
             SHARED_PEER[fs] = owner;
             SHARED_COLLAPSED[fs] = true;
             replaced.add(fcur);
@@ -320,7 +342,7 @@ public class RedisClient extends DB {
          * Follow the donor leg instead, and only on the new leader's own
          * word (another group's view of this range can be stale). */
         if (boot != null && !owner.equals(boot) && targetIsDonor
-            && DONOR_HOSTS.contains(owner.getHost())) {
+            && isDonorEp(owner)) {
           if (owner.equals(target) && !endpointDead(owner)) {
             replaced.add(boot);
             SHARED_BOOT_OWNER[s] = owner;
@@ -339,8 +361,8 @@ public class RedisClient extends DB {
            * SHARED_PEER when not replacing a recipient with a donor.
            * SHARED_COLLAPSED stays set so reads keep fast-collapsing. */
           HostAndPort cur = SHARED_PEER[s];
-          boolean curIsRecipient = (cur != null) && !DONOR_HOSTS.contains(cur.getHost());
-          boolean ownerIsDonor = DONOR_HOSTS.contains(owner.getHost());
+          boolean curIsRecipient = (cur != null) && !isDonorEp(cur);
+          boolean ownerIsDonor = isDonorEp(owner);
           if (!(curIsRecipient && ownerIsDonor)
               && !DEAD_HOSTS.contains(owner.getHost())) {
             SHARED_PEER[s] = owner;
@@ -452,6 +474,11 @@ public class RedisClient extends DB {
   private static final java.util.concurrent.atomic.AtomicLong INSTR_TWOSIDED = new java.util.concurrent.atomic.AtomicLong();
   private static final java.util.concurrent.atomic.AtomicLong INSTR_COLLAPSE = new java.util.concurrent.atomic.AtomicLong();
   private static final java.util.concurrent.atomic.AtomicLong INSTR_DONOR_MOVED = new java.util.concurrent.atomic.AtomicLong();
+  /* 2026-11-11: how often a write was rejected with -TRYAGAIN and retried.
+   * The retry is silent (see execForSlot), so "no TRYAGAIN in the logs" proves
+   * nothing about whether a server-side admission gate fired. This makes it a
+   * number. */
+  private static final java.util.concurrent.atomic.AtomicLong INSTR_TRYAGAIN = new java.util.concurrent.atomic.AtomicLong();
   private static final java.util.concurrent.atomic.AtomicLong INSTR_DONOR_META_MIGRATING = new java.util.concurrent.atomic.AtomicLong();
   private static final java.util.concurrent.atomic.AtomicLong INSTR_DONOR_META_MIGRATED = new java.util.concurrent.atomic.AtomicLong();
   private static final java.util.concurrent.atomic.AtomicLong INSTR_LAST_LOG_MS = new java.util.concurrent.atomic.AtomicLong();
@@ -490,6 +517,7 @@ public class RedisClient extends DB {
     if (now - last >= 3000 && INSTR_LAST_LOG_MS.compareAndSet(last, now)) {
       System.err.println("[AQRAFT-INSTR] t=" + now
           + " fast=" + INSTR_FAST.get()
+          + " tryagain=" + INSTR_TRYAGAIN.get()
           + " twoSided=" + INSTR_TWOSIDED.get()
           + " collapse=" + INSTR_COLLAPSE.get()
           + " donorMoved=" + INSTR_DONOR_MOVED.get()
@@ -510,9 +538,17 @@ public class RedisClient extends DB {
   // ---- writes ----
   private JedisCommands jedisWrites;   // JedisCluster: drives SET/DEL/ZADD during load
 
-  // ---- reads (per-thread state) ----
-  /** One Jedis connection per cluster master, lazily built in init(). */
+  // ---- reads ----
+  /** One Jedis connection per cluster master, lazily built in init(). Stays
+   *  PER-THREAD: Jedis is not thread-safe and every use synchronizes on it. */
   private Map<HostAndPort, Jedis> conns;
+  /* Sharing these across worker threads was tried on 2026-11-11 and REVERTED:
+   * it cut violations from 31/31 to 25/23 on the 5-replica HEALTHY run but did
+   * not close them, and 100% of the remaining stale values still came from the
+   * donor -- via the deliberate resolveRecipientMiss fallback, not a stale
+   * owner cache. It is a defensible change on its own terms (a -MOVED learned
+   * by one of 400 threads never reaches the rest) but it is NOT a fix for that
+   * bug, and leaving it in confounds the measurement of the real one. */
   /** slot -> bootstrap owner (from CLUSTER SLOTS at init). */
   private HostAndPort[] slotOwner;
   /** slot -> migration state + peer endpoint (refreshed on every reply). */
@@ -545,6 +581,9 @@ public class RedisClient extends DB {
    *  read is unavailable (donor or recipient leader dead / no leader yet). */
   private long readRetryMs = 15000;
   private Outcome lastOutcome = Outcome.OK;
+  /** "host:port" that executed the last execForSlot op (writes). See the probe
+   *  note in execForSlot. Per-instance = per worker thread. */
+  private String lastOpSrc;
 
   public Outcome lastOutcome() {
     return lastOutcome;
@@ -554,9 +593,30 @@ public class RedisClient extends DB {
   public static final class OpResult {
     public final Outcome outcome;
     public final String value;
+    /* AqRaft stale-read probe (2026-11-11): "host:port" of the node whose reply
+     * supplied `value` (null for writes and for outcomes carrying no answer).
+     * LinHistoryClient writes it to history.jsonl as "src", so a violating read
+     * can be attributed to the donor's frozen copy or to the recipient. */
+    public final String src;
     OpResult(Outcome outcome, String value) {
+      this(outcome, value, null);
+    }
+    /* AqRaft stale-read probe, part 2 (2026-11-11): which branch of the read
+     * path produced this answer, and -- for the recipient-miss fallback -- the
+     * recipient's slot-meta flags that made its nil non-authoritative. Every
+     * stale read measured so far (193/193 across five runs) has a DEL between
+     * the stale value's write and the read, which points at the donor fallback
+     * in resolveRecipientMiss serving a deleted key's old value. This records
+     * the branch so that stops being an inference. */
+    public final String path;
+    OpResult(Outcome outcome, String value, String src) {
+      this(outcome, value, src, null);
+    }
+    OpResult(Outcome outcome, String value, String src, String path) {
       this.outcome = outcome;
       this.value = value;
+      this.src = src;
+      this.path = path;
     }
   }
 
@@ -654,7 +714,7 @@ public class RedisClient extends DB {
         }
         try { getOrOpen(hp); } catch (JedisConnectionException ce) { DEAD_HOSTS.add(hp.getHost()); }
         POLL_TARGETS.add(hp);   // poller must query EVERY master (no node has the full post-migration map)
-        DONOR_HOSTS.add(hp.getHost());   // bootstrap owners are all donor-cluster nodes
+        DONOR_HOSTS.add(ep(hp));   // bootstrap owners are all donor-cluster endpoints
         // AqRaft failover fix: also learn the REPLICAS of each range. On a
         // leader crash a replica is promoted; without its endpoint the client
         // only knows the dead master and can NEVER re-resolve (throughput
@@ -668,7 +728,7 @@ public class RedisClient extends DB {
             long rp = (Long) rep.get(1);
             HostAndPort rhp = new HostAndPort(rh, (int) rp);
             POLL_TARGETS.add(rhp);
-            DONOR_HOSTS.add(rhp.getHost());
+            DONOR_HOSTS.add(ep(rhp));
           } catch (Exception ignore) { /* skip malformed replica entry */ }
         }
       }
@@ -875,13 +935,13 @@ public class RedisClient extends DB {
     if (!all.contains(seedHostPort)) all.add(seedHostPort);
     List<HostAndPort> probes = new ArrayList<>();
     for (HostAndPort hp : all) {
-      if (DONOR_HOSTS.contains(hp.getHost())) probes.add(hp);
+      if (isDonorEp(hp)) probes.add(hp);
     }
     for (HostAndPort hp : all) {
-      if (!DONOR_HOSTS.contains(hp.getHost())) probes.add(hp);
+      if (!isDonorEp(hp)) probes.add(hp);
     }
     for (HostAndPort probe : probes) {
-      boolean probeIsDonor = DONOR_HOSTS.contains(probe.getHost());
+      boolean probeIsDonor = isDonorEp(probe);
       if (!probeIsDonor && !moving) continue;
       // AqRaft follower-crash fix: skip an endpoint we just found dead — otherwise
       // every worker re-resolving at once blocks on the same dead node's timeout.
@@ -892,7 +952,7 @@ public class RedisClient extends DB {
         if (slot < v.lo[i] || slot > v.hi[i]) continue;
         HostAndPort newOwner = v.owner[i];
         if (endpointDead(newOwner)) break;            // stale view: ask the next node
-        if (!DONOR_HOSTS.contains(newOwner.getHost()) && !probeIsDonor && !moving) break;
+        if (!isDonorEp(newOwner) && !probeIsDonor && !moving) break;
         if (slotOwner != null) {
           /* The other slots of this range that still point at the same dead
            * endpoint get the same answer from this same reply: move them now
@@ -900,7 +960,7 @@ public class RedisClient extends DB {
            * per-slot rule above cannot differ between them. */
           HostAndPort old = slotOwner[slot];
           if (old != null && !old.equals(newOwner) && endpointDead(old)
-              && (probeIsDonor || DONOR_HOSTS.contains(newOwner.getHost()))) {
+              && (probeIsDonor || isDonorEp(newOwner))) {
             for (int s2 = v.lo[i]; s2 <= v.hi[i] && s2 < slotOwner.length; s2++) {
               if (old.equals(slotOwner[s2])) slotOwner[s2] = newOwner;
             }
@@ -958,6 +1018,10 @@ public class RedisClient extends DB {
     boolean ok;       // false on connection / parse failure
     long flags;       // AqRaft 4th slot-meta element: bit0 merged here, bit1 tombstoned here
     boolean moved;    // the node answered -MOVED: `peer` is the target, `value` is NOT an answer
+    /* AqRaft stale-read probe (2026-11-11): the endpoint that produced THIS
+     * reply, so a history record can name the node whose copy it came from.
+     * Set in sendGetOnce; travels with the reply through sendGet's MOVED hops. */
+    String src;
 
     /** A nil from this node is final: it has merged the slot's migrated data,
      *  or the key was deleted here. Only then may the client skip the donor. */
@@ -979,8 +1043,8 @@ public class RedisClient extends DB {
      * copy and writes were pinned to it (it redirects every write) until NARROW. */
     Jedis cur = j;
     for (int hop = 0; hop < 3 && r.ok && r.moved && r.peer != null; hop++) {
-      boolean fromDonor = DONOR_HOSTS.contains(cur.getClient().getHost());
-      boolean toDonor = DONOR_HOSTS.contains(r.peer.getHost());
+      boolean fromDonor = DONOR_HOSTS.contains(cur.getClient().getHost() + ":" + cur.getClient().getPort());
+      boolean toDonor = isDonorEp(r.peer);
       if (fromDonor != toDonor) return r;
       HostAndPort target = r.peer;
       Jedis nj = getOrOpenSafe(target);
@@ -990,7 +1054,7 @@ public class RedisClient extends DB {
       r = sendGetOnce(cur, key);
     }
     if (r.ok && r.moved && r.peer != null
-        && DONOR_HOSTS.contains(cur.getClient().getHost()) == DONOR_HOSTS.contains(r.peer.getHost())) {
+        && DONOR_HOSTS.contains(cur.getClient().getHost() + ":" + cur.getClient().getPort()) == isDonorEp(r.peer)) {
       r.ok = false;   // still being redirected within one side: no answer
     }
     return r;
@@ -1003,6 +1067,7 @@ public class RedisClient extends DB {
     r.peer = null;
     r.value = null;
     r.ok = false;
+    r.src = j.getClient().getHost() + ":" + j.getClient().getPort();
     synchronized (j) {
     try {
       j.getClient().get(SafeEncoder.encode(key));
@@ -1221,7 +1286,14 @@ public class RedisClient extends DB {
             j.asking();
             ask = false;
           }
-          return op.run(j);
+          Object opres = op.run(j);
+          /* 2026-11-11: remember which endpoint actually executed this write.
+           * Reads have carried `src` since this morning; writes did not, which
+           * is why every mechanism proposed for the stale reads has been a
+           * guess about where the DELs went. Per-instance field: YCSB builds
+           * one RedisClient per worker thread. */
+          lastOpSrc = j.getClient().getHost() + ":" + j.getClient().getPort();
+          return opres;
         } catch (redis.clients.jedis.exceptions.JedisMovedDataException mv) {
           /* Retry THIS write against the -MOVED target: it completes in both the
            * migration window (donor redirects to sg4 via WRITE_FLIP) and
@@ -1317,6 +1389,7 @@ public class RedisClient extends DB {
            * entry may already be in the Raft log and commit later, so the write
            * is ambiguous. The other errors are replied before the command is
            * appended (NOTLEADER "Failed to proxy" = never forwarded). */
+          if (msg != null && msg.contains("TRYAGAIN")) INSTR_TRYAGAIN.incrementAndGet();
           boolean definite = msg != null && (msg.contains("TRYAGAIN")
               || msg.contains("CLUSTERDOWN") || msg.contains("LOADING")
               || msg.contains("NOTLEADER"));
@@ -1377,13 +1450,13 @@ public class RedisClient extends DB {
     HostAndPort cur = slotOwner[slot];
     HostAndPort now = SHARED_BOOT_OWNER[slot];
     if (cur == null || now == null || now.equals(cur)) return;
-    if (!DONOR_HOSTS.contains(cur.getHost())) return;
+    if (!isDonorEp(cur)) return;
     if (endpointDead(cur) && !endpointDead(now)) slotOwner[slot] = now;
   }
 
   private static boolean usableWriteHint(HostAndPort hint, HostAndPort redirector) {
     return hint != null && !hint.equals(redirector)
-        && !DONOR_HOSTS.contains(hint.getHost()) && !DEAD_HOSTS.contains(hint.getHost());
+        && !isDonorEp(hint) && !DEAD_HOSTS.contains(hint.getHost());
   }
 
   private String setForSlot(String key, final String value) {
@@ -1473,7 +1546,7 @@ public class RedisClient extends DB {
       instrRecordLat(SHARED_PEER[slot], System.nanoTime() - tp);
       if (rr != null && rr.value != null) {
         INSTR_COLLAPSE.incrementAndGet();
-        return new OpResult(Outcome.OK, rr.value);
+        return new OpResult(Outcome.OK, rr.value, rr.src, "collapse");
       }
       return resolveRecipientMiss(slot, key, rr, SHARED_PEER[slot]);
     }
@@ -1493,10 +1566,10 @@ public class RedisClient extends DB {
       instrRecordLat(ownerHp, System.nanoTime() - t0);
       if (ra != null) updateSlotCache(slot, ra);
       if (ra == null || !ra.ok) return new OpResult(Outcome.UNKNOWN, null);
-      boolean ownerIsDonor = ownerHp == null || DONOR_HOSTS.contains(ownerHp.getHost());
+      boolean ownerIsDonor = ownerHp == null || isDonorEp(ownerHp);
       if (!ownerIsDonor) {
         // Owner is the recipient (pinned after a write redirect).
-        if (ra.value != null) return new OpResult(Outcome.OK, ra.value);
+        if (ra.value != null) return new OpResult(Outcome.OK, ra.value, ra.src, "fast-recip");
         return resolveRecipientMiss(slot, key, ra, ownerHp);
       }
       if (ra.state != SLOT_STABLE && ra.peer != null) {
@@ -1504,11 +1577,11 @@ public class RedisClient extends DB {
         Jedis pj = getOrOpenSafe(ra.peer);
         GetReply rb = (pj != null) ? sendGet(pj, key) : null;
         if (rb == null || !rb.ok) return new OpResult(Outcome.UNKNOWN, null);
-        if (rb.value != null) return new OpResult(Outcome.OK, rb.value);
-        if (rb.authoritative()) return new OpResult(Outcome.OK, null);
+        if (rb.value != null) return new OpResult(Outcome.OK, rb.value, rb.src, "peer");
+        if (rb.authoritative()) return new OpResult(Outcome.OK, null, rb.src, "peer-auth-nil");
       }
       if (ra.moved) return new OpResult(Outcome.UNKNOWN, null);   // -MOVED carries no value
-      return new OpResult(Outcome.OK, ra.value);
+      return new OpResult(Outcome.OK, ra.value, ra.src, "fast-donor");
     }
 
     // Migration path: donor + recipient GETs in parallel. The recipient's
@@ -1553,10 +1626,10 @@ public class RedisClient extends DB {
      * while the other is unavailable is not a double read. */
     if (ra == null || !ra.ok) return new OpResult(Outcome.UNKNOWN, null);
     if (rb == null || !rb.ok) return new OpResult(Outcome.UNKNOWN, null);
-    if (rb.value != null) return new OpResult(Outcome.OK, rb.value);
-    if (rb.authoritative()) return new OpResult(Outcome.OK, null);
+    if (rb.value != null) return new OpResult(Outcome.OK, rb.value, rb.src, "par-recip");
+    if (rb.authoritative()) return new OpResult(Outcome.OK, null, rb.src, "par-auth-nil");
     if (ra == null || !ra.ok || ra.moved) return new OpResult(Outcome.UNKNOWN, null);
-    return new OpResult(Outcome.OK, ra.value);
+    return new OpResult(Outcome.OK, ra.value, ra.src, "par-donor:rflags=" + rb.flags);
   }
 
   /** The recipient answered `rr` with no value. Final if authoritative;
@@ -1564,13 +1637,20 @@ public class RedisClient extends DB {
    *  frozen copy (the bootstrap owner) is current. */
   private OpResult resolveRecipientMiss(int slot, String key, GetReply rr, HostAndPort recipient) {
     if (rr == null || !rr.ok || rr.moved) return new OpResult(Outcome.UNKNOWN, null);
-    if (rr.authoritative()) return new OpResult(Outcome.OK, null);
+    if (rr.authoritative()) return new OpResult(Outcome.OK, null, rr.src, "recip-auth-nil");
     HostAndPort donor = SHARED_BOOT_OWNER[slot];
-    if (donor == null || donor.equals(recipient)) return new OpResult(Outcome.OK, null);
+    if (donor == null || donor.equals(recipient)) {
+      return new OpResult(Outcome.OK, null, rr.src, "recip-nil-nodonor");
+    }
     Jedis dj = getOrOpenSafe(donor);
     GetReply dr = (dj != null) ? sendGet(dj, key) : null;
     if (dr == null || !dr.ok || dr.moved) return new OpResult(Outcome.UNKNOWN, null);
-    return new OpResult(Outcome.OK, dr.value);
+    /* THE SUSPECT PATH: the recipient missed and its nil was not authoritative
+     * (flags & 3 == 0 -- it has neither merged this slot nor tombstoned the key),
+     * so we serve the donor's pre-migration copy. If the key was DELETED on the
+     * recipient while the slot was still unmerged, that copy is a resurrected
+     * value. rflags records the recipient's flags that produced this verdict. */
+    return new OpResult(Outcome.OK, dr.value, dr.src, "donorfb:rflags=" + rr.flags);
   }
 
   @Override
@@ -1626,7 +1706,7 @@ public class RedisClient extends DB {
     } catch (RuntimeException e) {
       return new OpResult(lastOutcome == Outcome.FAIL ? Outcome.FAIL : Outcome.UNKNOWN, null);
     }
-    if (reply != null && reply.equals("OK")) return new OpResult(Outcome.OK, null);
+    if (reply != null && reply.equals("OK")) return new OpResult(Outcome.OK, null, lastOpSrc);
     return new OpResult(lastOutcome == Outcome.OK ? Outcome.UNKNOWN : lastOutcome, null);
   }
 
@@ -1638,7 +1718,7 @@ public class RedisClient extends DB {
     } catch (RuntimeException e) {
       return new OpResult(lastOutcome == Outcome.FAIL ? Outcome.FAIL : Outcome.UNKNOWN, null);
     }
-    if (r instanceof Long) return new OpResult(Outcome.OK, String.valueOf(r));
+    if (r instanceof Long) return new OpResult(Outcome.OK, String.valueOf(r), lastOpSrc);
     return new OpResult(lastOutcome == Outcome.OK ? Outcome.UNKNOWN : lastOutcome, null);
   }
 

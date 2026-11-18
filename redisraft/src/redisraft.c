@@ -2221,6 +2221,16 @@ __attribute__((__unused__)) int RedisModule_OnLoad(RedisModuleCtx *ctx, RedisMod
         }
     }
 
+    {
+        extern int (*rdmaSlotLocallyOwned)(int) __attribute__((weak));
+        if (&rdmaSlotLocallyOwned != NULL) {
+            rdmaSlotLocallyOwned = redisraftSlotLocallyOwned;
+            RedisModule_Log(ctx, REDISMODULE_LOGLEVEL_NOTICE,
+                            "AqRaft: rdmaSlotLocallyOwned registered "
+                            "(handover gate bounded to slots we advertise)");
+        }
+    }
+
     if (registerRaftCommands(ctx) == RR_ERROR) {
         LOG_WARNING("Failed to register commands");
         goto error;

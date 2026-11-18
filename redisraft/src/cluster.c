@@ -1656,12 +1656,53 @@ static void addClusterShardsReply(RedisRaftCtx *rr, RedisModuleCtx *ctx)
     RedisModule_ReplySetArrayLength(ctx, shard_count);
 }
 
+/* CLUSTER SLOTSTATE — dump every non-STABLE slot as [slot, state, peer].
+ *
+ * Core Redis has this (clusterCommandSlotState in cluster.c), but the module
+ * intercepts CLUSTER before the core sees it, so under redisraft the reply was
+ * "ERR Unknown subcommand." The YCSB/lincheck client probes SLOTSTATE when it
+ * bootstraps its double-read state and, on an error, falls back to treating
+ * EVERY slot as STABLE -- i.e. single-sided reads, the double-read fanout
+ * disabled (see the WARN it logs). ansible/poll_slot_ownership.py needs it too.
+ *
+ * Same source of truth as the slot-meta-reply path: redisraftSlotMigStateOverride,
+ * the Patch 19 hook, which reads ShardingInfo.write_redirect_slots_map[]. State
+ * values are wire-compatible with core's enum: 0=STABLE, 1=MIGRATING, 2=MIGRATED.
+ *
+ * NOTE (2026-11-11): this restores the bootstrap probe, it does NOT by itself fix
+ * the stale reads seen on a 5-replica sg4. write_redirect_slots_map[] is only
+ * populated at that slot range's WRITE_FLIP, which is just-in-time per batch, and
+ * every stale read in that run landed BEFORE its own batch's flip -- so the slot
+ * was genuinely STABLE for the whole hazard window and no double read would fire.
+ */
+static void addClusterSlotStateReply(RedisModuleCtx *ctx)
+{
+    RedisModule_ReplyWithArray(ctx, REDISMODULE_POSTPONED_ARRAY_LEN);
+
+    long n = 0;
+    for (int slot = 0; slot < REDIS_RAFT_HASH_SLOTS; slot++) {
+        char peer[256];
+        int state = redisraftSlotMigStateOverride(slot, peer, sizeof(peer));
+        if (state == 0) {
+            continue; /* STABLE */
+        }
+        RedisModule_ReplyWithArray(ctx, 3);
+        RedisModule_ReplyWithLongLong(ctx, slot);
+        RedisModule_ReplyWithLongLong(ctx, state);
+        RedisModule_ReplyWithCString(ctx, peer);
+        n++;
+    }
+
+    RedisModule_ReplySetArrayLength(ctx, n);
+}
+
 /* Process CLUSTER commands, as intercepted earlier by the Raft module.
  *
  * Currently only supports:
  *   - SLOTS.
  *   - NODES.
  *   - SHARDS,
+ *   - SLOTSTATE.
  */
 void ShardingHandleClusterCommand(RedisRaftCtx *rr, RedisModuleCtx *ctx,
                                   RaftRedisCommand *cmd)
@@ -1685,6 +1726,8 @@ void ShardingHandleClusterCommand(RedisRaftCtx *rr, RedisModuleCtx *ctx,
         addClusterNodesReply(rr, ctx);
     } else if (cmd_len == 6 && !strncasecmp(cmd_str, "SHARDS", 6)) {
         addClusterShardsReply(rr, ctx);
+    } else if (cmd_len == 9 && !strncasecmp(cmd_str, "SLOTSTATE", 9)) {
+        addClusterSlotStateReply(ctx);
     } else {
         RedisModule_ReplyWithError(ctx, "ERR Unknown subcommand.");
     }

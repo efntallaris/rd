@@ -5,7 +5,12 @@
 // being migrated, and writes one JSON line per operation:
 //
 //   {"proc":P,"key":K,"op":"set|get|del|incr","arg":A,"out":O,
-//    "status":"ok|fail|unknown","inv":ns,"ret":ns,"phase":"run|final"}
+//    "status":"ok|fail|unknown","inv":ns,"ret":ns,"phase":"run|final",
+//    "src":"host:port"}
+//
+// src is the node whose reply supplied `out` (null for writes and for outcomes
+// carrying no answer) -- it tells you whether a non-linearizable read came from
+// the donor's frozen copy or from the recipient.
 //
 // inv/ret are System.nanoTime() offsets from start, all taken in this one JVM,
 // so real-time order between operations is exact. Every SET writes a unique
@@ -200,7 +205,8 @@ public final class LinHistoryClient {
       }
       long ret = System.nanoTime() - t0;
       RedisClient.Outcome oc = (res == null) ? RedisClient.Outcome.UNKNOWN : res.outcome;
-      record(proc, key, op, arg, res == null ? null : res.value, oc, inv, ret, "run");
+      record(proc, key, op, arg, res == null ? null : res.value, oc, inv, ret, "run",
+             res == null ? null : res.src, res == null ? null : res.path);
       if (oc == RedisClient.Outcome.UNKNOWN && !"get".equals(op)) {
         proc = NEXT_PROC.getAndIncrement();   // the old proc may still be "in flight"
       }
@@ -230,7 +236,8 @@ public final class LinHistoryClient {
         }
         long ret = System.nanoTime() - t0;
         if (res != null && res.outcome == RedisClient.Outcome.OK) {
-          record(proc, key, "get", null, res.value, RedisClient.Outcome.OK, inv, ret, "final");
+          record(proc, key, "get", null, res.value, RedisClient.Outcome.OK, inv, ret, "final",
+                 res.src, res.path);
           done = true;
         } else {
           sleepNs(250_000_000L);
@@ -251,6 +258,24 @@ public final class LinHistoryClient {
 
   private static void record(int proc, String key, String op, String arg, String outv,
                              RedisClient.Outcome oc, long inv, long ret, String phase) {
+    record(proc, key, op, arg, outv, oc, inv, ret, phase, null);
+  }
+
+  /* `src` (AqRaft stale-read probe, 2026-11-11): "host:port" of the node whose
+   * reply supplied `outv`, so a violating read can be attributed to the donor's
+   * frozen copy or to the recipient. null for writes / no-answer outcomes. */
+  private static void record(int proc, String key, String op, String arg, String outv,
+                             RedisClient.Outcome oc, long inv, long ret, String phase,
+                             String src) {
+    record(proc, key, op, arg, outv, oc, inv, ret, phase, src, null);
+  }
+
+  /* `path` (AqRaft stale-read probe part 2): which branch of the read path
+   * produced the answer -- "donorfb:rflags=N" is the recipient-miss fallback,
+   * the one suspected of serving deleted keys' old values from the donor. */
+  private static void record(int proc, String key, String op, String arg, String outv,
+                             RedisClient.Outcome oc, long inv, long ret, String phase,
+                             String src, String path) {
     String status;
     switch (oc) {
     case OK:
@@ -275,7 +300,9 @@ public final class LinHistoryClient {
         .append(",\"status\":\"").append(status).append('"')
         .append(",\"inv\":").append(inv)
         .append(",\"ret\":").append(ret)
-        .append(",\"phase\":\"").append(phase).append("\"}\n");
+        .append(",\"phase\":\"").append(phase).append('"')
+        .append(",\"src\":").append(jstr(src))
+        .append(",\"path\":").append(jstr(path)).append("}\n");
     synchronized (w) {
       try {
         w.write(b.toString());
