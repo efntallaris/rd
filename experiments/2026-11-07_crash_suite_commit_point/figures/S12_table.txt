@@ -1,0 +1,13 @@
+== S12  kills: redis3 at +0.00
+  sg4: failure detection (election timeout) -> pre-candidate                      +0.00 ->  +0.47  =  0.47 s
+  sg4: election (pre-vote + vote) -> new leader                                   +0.47 ->  +0.81  =  0.33 s
+  sg4 new leader: INDEX UPDATE of durable data (then serves)                      +0.81 ->  +0.81  =  0.00 s
+  sg4 new leader: probe peers + donor for durable state                           +0.81 ->  +0.92  =  0.12 s
+  sg1: donor decides the roll-forward (re-home / resume plan)                     +0.92 ->  +0.96  =  0.03 s
+  sg4 new leader: rebuild replication chain (dead-peer connect timeout)           +0.81 ->  +0.95  =  0.14 s
+  CLIENT pair A keys in flight (13 keys): outage median (typical -0.10 -> +1.29)  +0.00 ->  +1.29  =  1.29 s
+  CLIENT pair A keys in flight (13 keys): outage max                              +0.00 ->  +1.97  =  1.97 s
+  CLIENT pair A keys in flight: served again (median key)                         +0.00 ->  +1.29  =  1.29 s
+  CLIENT unaffected keys: outage median (probe threads stuck on dead keys)        +0.00 ->  +0.11  =  0.11 s
+  CLIENT unaffected keys: outage max                                              +0.00 ->  +1.47  =  1.47 s
+wrote /users/entall/rd/experiments/2026-11-07_crash_suite_commit_point/figures/S12_recovery.png

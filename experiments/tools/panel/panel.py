@@ -23,7 +23,7 @@ Standard library only. What it does:
   * history: every $OUT_ROOT under /tmp/lincheck with its summary, the files of each run, rerun.
 State (jobs, queue, parameters of runs started elsewhere): ~/.experiment_panel/.
 """
-import argparse, calendar, collections, glob, json, os, re, shlex, signal, subprocess, sys, threading, time
+import argparse, calendar, collections, glob, hashlib, hmac, json, os, re, secrets, shlex, signal, subprocess, sys, threading, time
 import queue as queuemod
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -40,7 +40,7 @@ SSH = ["sudo", "-n", "ssh", "-o", "StrictHostKeyChecking=accept-new", "-o", "Con
        "-o", "ControlPersist=120", "-o", "ServerAliveInterval=5"]
 READ_ROOTS = [LIN_ROOT, "/tmp/experiments", os.path.join(REPO, "experiments")]
 BUSY_RE = re.compile(r"(^|/)(ansible-playbook|crash_inject\.sh|fault_steps\.sh|run_all_lin\.sh|"
-                     r"run_lin_scenario\.sh|run_crash_scenario\.sh|scaleout_pairs\.py)$")
+                     r"run_lin_scenario\.sh|run_crash_scenario\.sh|scaleout_pairs\.py|run_bw\.sh)$")
 # Env variables shown in the form (others go in the free "more env" box).
 ENV_FIELDS = [
     ("ROUNDS", "rounds per pair (default 6; 3to6 needs >= 3, fewer runs redis3-5 out of memory)"), ("SCALEOUT_MODE", "pairwise / sequential / pipelined / parallel"),
@@ -98,7 +98,7 @@ def allowed_path(p):
 SCEN_CASE = re.compile(r"^\s{0,4}([A-Z][A-Z0-9_]*)\)\s*(?:#\s*(.*))?$")
 
 
-def parse_scenarios(env_file):
+def parse_scenarios(env_file, first=("HEALTHY", "no fault")):
     out, cur = [], None
     for line in read(env_file).splitlines():
         m = SCEN_CASE.match(line)
@@ -112,9 +112,10 @@ def parse_scenarios(env_file):
                 cur["label"] = lm.group(1)
             elif not cur["label"] and re.match(r"^\s+#\s", line):
                 cur["desc"] += " " + line.strip().lstrip("#").strip()
-    seen, res = set(), [{"id": "HEALTHY", "desc": "no fault", "label": "HEALTHY"}]
+    res = [{"id": first[0], "desc": first[1], "label": first[0]}] if first else []
+    seen = {s["id"] for s in res}
     for s in out:
-        if s["id"] not in seen and s["id"] != "HEALTHY":
+        if s["id"] not in seen:
             seen.add(s["id"])
             res.append(s)
     return res
@@ -128,6 +129,20 @@ def parse_defaults(script):
     return d
 
 
+# The raw RDMA bandwidth test (experiments/tools/rdma_bw): no playbook, no redis, its own knobs.
+BW_DIR = os.path.join(REPO, "experiments/tools/rdma_bw")
+BW_FIELDS = [
+    ("BW_PAIRS", "donor:recipient pairs (default the three of topology.yml)"),
+    ("BW_SIZES", "message sizes in bytes (2097152 = one landing block)"),
+    ("BW_DURATION", "seconds per measurement"),
+    ("BW_MULTI_QPS", "QPs for WRITE_QP"),
+    ("BW_CEILING_GBPS", "payload line rate of one link, the 100% mark"),
+    ("BW_PASS_PCT", "PASS when the best size reaches this much of the ceiling"),
+    ("BW_WARMUP", "1 = perftest --perform_warm_up (write/read only)"),
+    ("BW_PORT", "first CM port (one per pair)"),
+]
+
+
 def runners():
     s36 = os.path.join(REPO, "ansible/experiments/custom_scaleout_3to6")
     env36 = os.path.join(s36, "scenarios.env")
@@ -137,14 +152,21 @@ def runners():
     d36.update({k: v for k, v in parse_defaults(os.path.join(REPO, "ansible/lincheck/run_lin_scenario.sh")).items()
                 if k not in d36})
     d34 = parse_defaults(os.path.join(REPO, "ansible/lincheck/run_lin_scenario.sh"))
+    bw_script = os.path.join(BW_DIR, "run_bw.sh")
     res = [
         {"id": "3to6", "name": "3 -> 6 scale-out (run_all.sh, raw run, no data/ copy)",
          "script": os.path.join(s36, "run_all.sh"), "scenarios": scen36, "suite": ["HEALTHY", "S1", "S2", "S5", "S9", "S10", "S11", "S12"],
-         "defaults": d36, "copies_data": False},
+         "defaults": d36, "copies_data": False, "family": "lincheck"},
         {"id": "3to4", "name": "3 -> 4 single recipient (run_all_lin.sh)",
          "script": os.path.join(REPO, "ansible/lincheck/run_all_lin.sh"), "scenarios": scen34,
-         "suite": ["HEALTHY", "S1", "S2", "S3", "S4", "S5"], "defaults": d34, "copies_data": False},
+         "suite": ["HEALTHY", "S1", "S2", "S3", "S4", "S5"], "defaults": d34, "copies_data": False,
+         "family": "lincheck"},
     ]
+    if os.path.isfile(bw_script):
+        res.append({"id": "rdmabw", "name": "raw RDMA bandwidth (perftest over rdma_cm, no redis)",
+                    "script": bw_script, "scenarios": parse_scenarios(os.path.join(BW_DIR, "scenarios.env"), first=None),
+                    "suite": ["WRITE", "READ", "WRITE_QP"], "defaults": parse_defaults(bw_script),
+                    "copies_data": False, "family": "rdmabw", "env_fields": BW_FIELDS})
     exps = []
     for rs in glob.glob(os.path.join(REPO, "experiments/*/run.sh")):
         txt = read(rs)
@@ -158,7 +180,7 @@ def runners():
         defs.update(parse_defaults(rs))
         exps.append({"id": "exp:" + d, "name": d + "/run.sh (copies into data/, draws figures)",
                      "script": rs, "scenarios": scen36 if is36 else scen34, "suite": suite,
-                     "defaults": defs, "copies_data": True, "dir": os.path.dirname(rs)})
+                     "defaults": defs, "copies_data": True, "dir": os.path.dirname(rs), "family": "lincheck"})
     exps.sort(key=lambda r: r["id"], reverse=True)
     return res + exps
 
@@ -511,9 +533,13 @@ def active_run(jobs):
         except OSError:
             pass
     a["setup"] = "3to6"
+    a["family"] = "lincheck"
     if a["kind"] == "panel":
         r = runner_by_id(a["runner"]) or {}
-        if a["runner"] == "3to4" or (r.get("script") and "custom_scaleout_3to6" not in read(r["script"]) and a["runner"] != "3to6"):
+        a["family"] = r.get("family", "lincheck")
+        if a["family"] == "rdmabw":
+            a["setup"] = None   # no cluster topology behind it: perftest between host pairs
+        elif a["runner"] == "3to4" or (r.get("script") and "custom_scaleout_3to6" not in read(r["script"]) and a["runner"] != "3to6"):
             a["setup"] = "3to4"
     elif proc_env(a["pid"]).get("EXP_PREFIX", "scaleout3to6_") != "scaleout3to6_" or "run_all_lin" in a.get("argv", "") and "3to6" not in a.get("argv", ""):
         a["setup"] = "3to6" if "scaleout3to6" in read(os.path.join(a["out_root"], "summary.txt")) else a["setup"]
@@ -568,6 +594,96 @@ def history(limit=80):
                     "fail": sum(1 for x in rows if x["overall"] != "PASS"), "kind": "run"})
     res.sort(key=lambda r: r["mtime"], reverse=True)
     return res
+
+
+NIC_SH = (r"""for n in $(ls /sys/class/net); do [ "$n" = lo ] && continue; """
+          r"""ib=$(ls /sys/class/net/$n/device/infiniband/ 2>/dev/null | head -1); """
+          r"""sp=$(cat /sys/class/net/$n/speed 2>/dev/null); car=$(cat /sys/class/net/$n/carrier 2>/dev/null); """
+          r"""ip4=$(ip -4 -o addr show dev $n 2>/dev/null | awk '{print $4; exit}'); """
+          r"""echo "$n|${ib:-}|${sp:-0}|${car:-0}|${ip4:-}"; done""")
+NICS_CACHE = {"t": 0, "val": None}
+NICS_LOCK = threading.Lock()
+
+
+def nics(hosts, max_age=60):
+    """Per-host interface inventory, for the RDMA bandwidth tab's NIC dropdown.
+
+    An interface is offered when every host has it up, RDMA-capable and addressed; the rest are
+    listed with the reason, so a port that is down says so instead of silently not working.
+    """
+    key = ",".join(hosts)
+    with NICS_LOCK:
+        c = NICS_CACHE
+        if c["val"] and c["key"] == key and now() - c["t"] < max_age:
+            return c["val"]
+    per = {}
+    for h in hosts:
+        per[h] = {}
+        out = subprocess.run(SSH + [h, NIC_SH], capture_output=True, text=True, timeout=25).stdout
+        for line in out.splitlines():
+            f = line.strip().split("|")
+            if len(f) == 5 and f[0]:
+                per[h][f[0]] = {"ibdev": f[1], "speed_mbps": int(f[2] or 0), "up": f[3] == "1", "cidr": f[4]}
+    names = sorted({n for d in per.values() for n in d})
+    res = []
+    for n in names:
+        rows = [per[h].get(n) for h in hosts]
+        missing = [h for h, r in zip(hosts, rows) if not r]
+        have = [r for r in rows if r]
+        up = all(r["up"] for r in have) and not missing
+        addressed = all(r["cidr"] for r in have) and not missing
+        ib = next((r["ibdev"] for r in have if r["ibdev"]), "")
+        speed = min((r["speed_mbps"] for r in have), default=0)
+        why = ("not on " + ", ".join(missing) if missing else
+               "no carrier (not cabled)" if not up else
+               "no IPv4 address" if not addressed else
+               "not RDMA-capable" if not ib else "")
+        res.append({"iface": n, "ibdev": ib, "speed_mbps": speed, "up": up,
+                    "cidr": have[0]["cidr"] if have else "", "usable": not why, "why": why,
+                    "hosts": len(have)})
+    res.sort(key=lambda r: (not r["usable"], -r["speed_mbps"], r["iface"]))
+    with NICS_LOCK:
+        NICS_CACHE.update({"t": now(), "key": key, "val": res})
+    return res
+
+
+def bw_hosts():
+    """The hosts the bandwidth test would use, from BW_PAIRS of run_bw.sh."""
+    pairs = parse_defaults(os.path.join(BW_DIR, "run_bw.sh")).get("BW_PAIRS", "")
+    hs = []
+    for p in pairs.split():
+        for h in p.split(":"):
+            if h and h not in hs:
+                hs.append(h)
+    return hs or REDIS_HOSTS[:2]
+
+
+def bw_results(d):
+    """results.csv of a raw-RDMA-bandwidth run dir -> rows for the dashboard table.
+
+    Also takes an OUT_ROOT: then it reads the newest scenario dir under it.
+    """
+    csv = os.path.join(d, "results.csv")
+    if not os.path.isfile(csv):
+        cand = sorted(glob.glob(os.path.join(d, "*_qna_*", "results.csv")), key=os.path.getmtime)
+        if not cand:
+            return {"dir": d, "rows": []}
+        csv, d = cand[-1], os.path.dirname(cand[-1])
+    rows, head = [], None
+    for line in read(csv).splitlines():
+        parts = [p.strip() for p in line.split(",")]
+        if head is None:
+            head = parts
+            continue
+        if len(parts) == len(head):
+            r = dict(zip(head, parts))
+            for k in ("size_bytes", "gb_s", "mb_s", "pct_of_ceiling"):
+                try:
+                    r[k] = float(r[k]) if r.get(k) not in (None, "") else None
+                except ValueError:
+                    r[k] = None
+            rows.append(r)
+    return {"dir": d, "rows": rows}
 
 
 def run_detail(d):
@@ -805,7 +921,7 @@ class FileFollower(threading.Thread):
                 if fresh:
                     self.jobs.tick()
                     a = active_run(self.jobs)
-                if fresh and a:
+                if fresh and a and a.get("family") != "rdmabw":   # no YCSB/server logs to draw from
                     for r in a["rows"]:
                         rd = (r.get("dir") or "").rstrip("/")
                         if rd and os.path.isdir(rd) and not fig_status(rd) and rd not in FIG_RUNNING:
@@ -1438,7 +1554,32 @@ HUB = Hub()
 NODES = Nodes(HUB)
 JOBS = None
 WATCHDOG = None
-TOKEN = ""   # when set, every request needs ?token=... once (then a cookie)
+PASSWORD = ""     # when set, the dashboard asks for it and then keeps a session cookie
+SESSION = ""      # cookie value derived from the password (so it survives a restart)
+SESSION_COOKIE = "panel_session"
+MAX_TRIES = 5     # wrong passwords from one address before it has to wait
+LOGIN_FAILS = {}  # address -> [wrong tries, locked out until]
+LOGIN_LOCK = threading.Lock()
+
+
+def set_password(pw):
+    """The password the dashboard asks for; "" leaves the panel open (localhost only)."""
+    global PASSWORD, SESSION
+    PASSWORD = pw
+    SESSION = hmac.new(pw.encode(), b"experiment-panel-session-v1", hashlib.sha256).hexdigest() if pw else ""
+
+
+def password_from_state():
+    """The password in ~/.experiment_panel/password, made the first time it is needed."""
+    pf = os.path.join(STATE, "password")
+    pw = read(pf).strip()
+    if not pw:
+        pw = "-".join(secrets.token_hex(2) for _ in range(3))   # short enough to type, e.g. 7f2a-9b01-c7de
+        os.makedirs(STATE, exist_ok=True)
+        with open(os.open(pf, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
+            f.write(pw + "\n")
+        print(f"new panel password written to {pf} (put your own in that file and restart to change it)", flush=True)
+    return pw
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -1447,37 +1588,70 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
-    def reply(self, code, body, ctype="application/json"):
+    def reply(self, code, body, ctype="application/json", cookie=None):
         if not isinstance(body, (bytes, bytearray)):
             body = json.dumps(body, default=str).encode() if ctype == "application/json" else body.encode()
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        if cookie:
+            self.send_header("Set-Cookie", cookie)
         self.end_headers()
         self.wfile.write(body)
 
-    def authed(self, q):
-        if not TOKEN:
+    def authed(self):
+        if not PASSWORD:
             return True
-        ck = self.headers.get("Cookie") or ""
-        if f"panel_token={TOKEN}" in [c.strip() for c in ck.split(";")]:
-            return True
-        return q.get("token") == TOKEN
+        want = f"{SESSION_COOKIE}={SESSION}"
+        return any(hmac.compare_digest(c.strip(), want) for c in (self.headers.get("Cookie") or "").split(";"))
+
+    def login_wait(self):
+        """Seconds left before this address may try a password again (0 = now)."""
+        with LOGIN_LOCK:
+            f = LOGIN_FAILS.get(self.client_address[0])
+            return max(0.0, f[1] - now()) if f else 0.0
+
+    def login_tried(self, ok):
+        ip = self.client_address[0]
+        with LOGIN_LOCK:
+            if ok:
+                LOGIN_FAILS.pop(ip, None)
+                return
+            f = LOGIN_FAILS.setdefault(ip, [0, 0.0])
+            f[0] += 1
+            if f[0] >= MAX_TRIES:
+                f[1] = now() + min(300.0, 5.0 * 2 ** (f[0] - MAX_TRIES))
+
+    def login(self, body):
+        """POST /api/login: the password from the dashboard, for a session cookie."""
+        if not PASSWORD:
+            return self.reply(200, {"ok": True})
+        wait = self.login_wait()
+        if wait:
+            return self.reply(429, {"error": f"too many wrong passwords: wait {int(wait) + 1}s"})
+        ok = hmac.compare_digest(str(body.get("password") or ""), PASSWORD)
+        self.login_tried(ok)
+        if not ok:
+            time.sleep(0.5)
+            return self.reply(401, {"error": "wrong password"})
+        return self.reply(200, {"ok": True},
+                          cookie=f"{SESSION_COOKIE}={SESSION}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000")
 
     def do_GET(self):
         u = urllib.parse.urlparse(self.path)
         q = dict(urllib.parse.parse_qsl(u.query))
-        if not self.authed(q):
-            return self.reply(401, "<h3>401: open the panel with ?token=... (printed when panel.py starts)</h3>", "text/html")
-        if TOKEN and q.get("token") == TOKEN:
-            self.send_response(302)
-            self.send_header("Set-Cookie", f"panel_token={TOKEN}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000")
-            self.send_header("Location", u.path or "/")
-            self.send_header("Content-Length", "0")
-            self.end_headers()
-            return
+        if not self.authed():
+            if u.path in ("/", "/index.html", "/login"):
+                return self.reply(200, read(os.path.join(HERE, "login.html")), "text/html; charset=utf-8")
+            return self.reply(401, {"error": "not signed in"})
         try:
+            if u.path == "/login":
+                self.send_response(302)
+                self.send_header("Location", "/")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
             if u.path in ("/", "/index.html"):
                 return self.reply(200, read(os.path.join(HERE, "index.html")), "text/html; charset=utf-8")
             if u.path == "/api/stream":
@@ -1485,7 +1659,7 @@ class Handler(BaseHTTPRequestHandler):
             if u.path == "/api/health":
                 return self.reply(200, WATCHDOG.snapshot() if WATCHDOG else {})
             if u.path == "/api/runners":
-                return self.reply(200, {"runners": runners(), "env_fields": ENV_FIELDS})
+                return self.reply(200, {"runners": runners(), "env_fields": ENV_FIELDS, "password": bool(PASSWORD)})
             if u.path == "/api/topology":
                 return self.reply(200, topology(q.get("setup", "3to6")))
             if u.path == "/api/history":
@@ -1495,6 +1669,13 @@ class Handler(BaseHTTPRequestHandler):
                 if not allowed_path(d):
                     return self.reply(403, {"error": "path not allowed"})
                 return self.reply(200, run_detail(d))
+            if u.path == "/api/nics":
+                return self.reply(200, {"nics": nics(bw_hosts()), "hosts": bw_hosts()})
+            if u.path == "/api/bw":
+                d = q.get("dir", "")
+                if not allowed_path(d) or not os.path.isdir(d):
+                    return self.reply(403, {"error": "path not allowed"})
+                return self.reply(200, bw_results(d))
             if u.path == "/api/ycsb":
                 d = q.get("dir", "")
                 if not allowed_path(d) or not os.path.isdir(d):
@@ -1553,10 +1734,15 @@ class Handler(BaseHTTPRequestHandler):
             body = json.loads(self.rfile.read(n) or b"{}")
         except ValueError:
             return self.reply(400, {"error": "bad json"})
-        if not self.authed({}):
-            return self.reply(401, {"error": "not authorised"})
         if self.headers.get("X-Panel") != "1":   # a plain cross-site form cannot set this header
             return self.reply(403, {"error": "missing X-Panel header"})
+        if u.path == "/api/login":               # the only one that works without a session
+            return self.login(body)
+        if u.path == "/api/logout":
+            return self.reply(200, {"ok": True},
+                              cookie=f"{SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0")
+        if not self.authed():
+            return self.reply(401, {"error": "not signed in"})
         try:
             if u.path == "/api/health/check":
                 res = check_hosts()
@@ -1634,23 +1820,19 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    global JOBS, TOKEN, WATCHDOG
+    global JOBS, WATCHDOG
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--host", default="127.0.0.1", help="0.0.0.0 to reach it on the public IP (a token is then required)")
+    ap.add_argument("--host", default="127.0.0.1", help="0.0.0.0 to reach it on the public IP (a password is then required)")
     ap.add_argument("--port", type=int, default=8765)
-    ap.add_argument("--token", default=None, help="access token (default: kept in ~/.experiment_panel/token when --host is not 127.0.0.1)")
+    ap.add_argument("--password", default=None, help="password the dashboard asks for (default: $PANEL_PASSWORD, "
+                                                     "else the one in ~/.experiment_panel/password when --host is not 127.0.0.1)")
     a = ap.parse_args()
-    if a.token is not None:
-        TOKEN = a.token
-    elif a.host not in ("127.0.0.1", "localhost"):
-        tf = os.path.join(STATE, "token")
-        TOKEN = read(tf).strip()
-        if not TOKEN:
-            import secrets
-            TOKEN = secrets.token_urlsafe(16)
-            os.makedirs(STATE, exist_ok=True)
-            with open(os.open(tf, os.O_WRONLY | os.O_CREAT, 0o600), "w") as f:
-                f.write(TOKEN)
+    pw, src = a.password, "--password"
+    if pw is None:
+        pw, src = os.environ.get("PANEL_PASSWORD"), "$PANEL_PASSWORD"
+    if pw is None and a.host not in ("127.0.0.1", "localhost"):
+        pw, src = password_from_state(), os.path.join(STATE, "password")
+    set_password((pw or "").strip())
     signal.signal(signal.SIGCHLD, signal.SIG_DFL)
     JOBS = Jobs()
     WATCHDOG = Watchdog(HUB, JOBS)
@@ -1664,7 +1846,9 @@ def main():
     srv = ThreadingHTTPServer((a.host, a.port), Handler)
     srv.daemon_threads = True
     shown = a.host if a.host not in ("0.0.0.0", "") else os.uname().nodename
-    print(f"experiment panel on http://{shown}:{a.port}/{'?token=' + TOKEN if TOKEN else ''}  (repo {REPO}, state {STATE})", flush=True)
+    print(f"experiment panel on http://{shown}:{a.port}/  (repo {REPO}, state {STATE})", flush=True)
+    print(f"sign in with the password from {src}" if PASSWORD else "no password: open to anyone who reaches the port",
+          flush=True)
     srv.serve_forever()
 
 

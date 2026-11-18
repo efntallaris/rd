@@ -1,0 +1,91 @@
+############ PHASE 1: matrix ############
+[run] start 2026-11-18T17:17:39Z  arms: P3 P5 D3 D5  reps=2
+
+==================================================================
+[run] P3_r1  mode=pairwise  17:17:39
+==================================================================
+[setup 17:17:42] cluster ready (redis, redisraft, ycsb, workloads, lincheck present and built from the current source)
+[run]   mode=pairwise rc=0
+[run]   args=-e raft_election_timeout=500
+[run]   [lin 17:23:39] OVERALL: PASS (lincheck rc=0, postcheck rc=0)
+[run]     COLD-EXCLUDED  (sg1 FLIPPING -> last donor DONE) :   9.04s   [10:20:50.486 -> 10:20:59.525]
+
+==================================================================
+[run] P5_r1  mode=pairwise  17:23:40
+==================================================================
+[setup 17:23:43] cluster ready (redis, redisraft, ycsb, workloads, lincheck present and built from the current source)
+[run]   mode=pairwise rc=0
+[run]   args=-e raft_election_timeout=500 -e @/users/entall/rd/ansible/experiments/custom_scaleout_3to6/topology_5replica.yml -e ycsb_preconnect=10.10.1.4:8003,10.10.1.5:8003,10.10.1.6:8003,10.10.1.1:8003,10.10.1.2:8003,10.10.1.5:8001,10.10.1.6:8001,10.10.1.4:8001,10.10.1.6:8002,10.10.1.4:8002,10.10.1.5:8002
+[run]   [lin 17:29:42] OVERALL: PASS (lincheck rc=0, postcheck rc=0)
+[run]     COLD-EXCLUDED  (sg1 FLIPPING -> last donor DONE) :  11.07s   [10:26:57.007 -> 10:27:08.077]
+
+==================================================================
+[run] D3_r1  mode=deep  17:29:43
+==================================================================
+[setup 17:29:46] cluster ready (redis, redisraft, ycsb, workloads, lincheck present and built from the current source)
+[run]   mode=deep rc=0
+[run]   args=-e raft_election_timeout=500
+[run]   [lin 17:35:48] OVERALL: PASS (lincheck rc=0, postcheck rc=0)
+[run]     COLD-EXCLUDED  (sg1 FLIPPING -> last donor DONE) :   7.65s   [10:32:54.700 -> 10:33:02.351]
+
+==================================================================
+[run] D5_r1  mode=deep  17:35:48
+==================================================================
+[setup 17:35:52] cluster ready (redis, redisraft, ycsb, workloads, lincheck present and built from the current source)
+[run]   mode=deep rc=0
+[run]   args=-e raft_election_timeout=500 -e @/users/entall/rd/ansible/experiments/custom_scaleout_3to6/topology_5replica.yml -e ycsb_preconnect=10.10.1.4:8003,10.10.1.5:8003,10.10.1.6:8003,10.10.1.1:8003,10.10.1.2:8003,10.10.1.5:8001,10.10.1.6:8001,10.10.1.4:8001,10.10.1.6:8002,10.10.1.4:8002,10.10.1.5:8002
+[run]   [lin 17:42:01] OVERALL: FAIL (lincheck rc=1, postcheck rc=0)
+[run]     COLD-EXCLUDED  (sg1 FLIPPING -> last donor DONE) :   8.46s   [10:39:06.436 -> 10:39:14.891]
+
+==================================================================
+[run] P3_r2  mode=pairwise  17:42:01
+==================================================================
+[setup 17:42:05] cluster ready (redis, redisraft, ycsb, workloads, lincheck present and built from the current source)
+[run]   mode=pairwise rc=0
+[run]   args=-e raft_election_timeout=500
+[run]   [lin 17:48:04] OVERALL: PASS (lincheck rc=0, postcheck rc=0)
+[run]     COLD-EXCLUDED  (sg1 FLIPPING -> last donor DONE) :   9.08s   [10:45:13.421 -> 10:45:22.505]
+
+==================================================================
+[run] P5_r2  mode=pairwise  17:48:05
+==================================================================
+[setup 17:48:08] cluster ready (redis, redisraft, ycsb, workloads, lincheck present and built from the current source)
+[run]   mode=pairwise rc=0
+[run]   args=-e raft_election_timeout=500 -e @/users/entall/rd/ansible/experiments/custom_scaleout_3to6/topology_5replica.yml -e ycsb_preconnect=10.10.1.4:8003,10.10.1.5:8003,10.10.1.6:8003,10.10.1.1:8003,10.10.1.2:8003,10.10.1.5:8001,10.10.1.6:8001,10.10.1.4:8001,10.10.1.6:8002,10.10.1.4:8002,10.10.1.5:8002
+[run]   [lin 17:54:09] OVERALL: PASS (lincheck rc=0, postcheck rc=0)
+[run]     COLD-EXCLUDED  (sg1 FLIPPING -> last donor DONE) :  11.14s   [10:51:22.222 -> 10:51:33.359]
+
+==================================================================
+[run] D3_r2  mode=deep  17:54:09
+==================================================================
+[setup 17:54:13] cluster ready (redis, redisraft, ycsb, workloads, lincheck present and built from the current source)
+[run]   mode=deep rc=0
+[run]   args=-e raft_election_timeout=500
+[run]   [lin 18:00:09] OVERALL: FAIL (lincheck rc=1, postcheck rc=0)
+[run]     COLD-EXCLUDED  (sg1 FLIPPING -> last donor DONE) :   7.69s   [10:57:21.111 -> 10:57:28.801]
+
+==================================================================
+[run] D5_r2  mode=deep  18:00:09
+==================================================================
+[setup 18:00:13] cluster ready (redis, redisraft, ycsb, workloads, lincheck present and built from the current source)
+[run]   mode=deep rc=0
+[run]   args=-e raft_election_timeout=500 -e @/users/entall/rd/ansible/experiments/custom_scaleout_3to6/topology_5replica.yml -e ycsb_preconnect=10.10.1.4:8003,10.10.1.5:8003,10.10.1.6:8003,10.10.1.1:8003,10.10.1.2:8003,10.10.1.5:8001,10.10.1.6:8001,10.10.1.4:8001,10.10.1.6:8002,10.10.1.4:8002,10.10.1.5:8002
+[run]   [lin 18:06:21] OVERALL: PASS (lincheck rc=0, postcheck rc=0)
+[run]     COLD-EXCLUDED  (sg1 FLIPPING -> last donor DONE) :   8.42s   [11:03:26.771 -> 11:03:35.191]
+
+[run] finished 2026-11-18T18:06:22Z
+
+############ PHASE 2: crash suite under deep (3 replicas) ############
+[setup 18:06:25] cluster ready (redis, redisraft, ycsb, workloads, lincheck present and built from the current source)
+
+---- crash suite summary ----
+2026-11-18T18:12:20Z HEALTHY q=yes rc=1 OVERALL: FAIL | linearizable keys=199  VIOLATING keys=1  timed-out keys=0  lost-write keys=0 | migration=PASS crashes=PASS replicas=PASS donors=PASS bulk=PASS  /tmp/lincheck/deep_crash/HEALTHY_qyes_20261118_180625
+2026-11-18T18:18:11Z S1 q=yes rc=1 OVERALL: FAIL | linearizable keys=199  VIOLATING keys=1  timed-out keys=0  lost-write keys=0 | migration=PASS crashes=PASS replicas=PASS donors=PASS bulk=PASS  /tmp/lincheck/deep_crash/S1_qyes_20261118_181220
+2026-11-18T18:33:14Z S2 q=yes rc=1 OVERALL: FAIL | linearizable keys=197  VIOLATING keys=3  timed-out keys=0  lost-write keys=0 | migration=PASS crashes=PASS replicas=PASS donors=PASS bulk=PASS  /tmp/lincheck/deep_crash/S2_qyes_20261118_182711
+2026-11-18T18:39:13Z S5 q=yes rc=1 OVERALL: FAIL | linearizable keys=198  VIOLATING keys=2  timed-out keys=0  lost-write keys=0 | migration=PASS crashes=PASS replicas=PASS donors=FAIL bulk=FAIL  /tmp/lincheck/deep_crash/S5_qyes_20261118_183314
+2026-11-18T18:47:01Z S9 q=yes rc=1 OVERALL: FAIL | linearizable keys=190  VIOLATING keys=10  timed-out keys=0  lost-write keys=0 | migration=PASS crashes=PASS replicas=PASS donors=PASS bulk=PASS  /tmp/lincheck/deep_crash/S9_qyes_20261118_184113
+2026-11-18T18:52:56Z S10 q=yes rc=1 OVERALL: FAIL | linearizable keys=199  VIOLATING keys=1  timed-out keys=0  lost-write keys=0 | migration=PASS crashes=PASS replicas=PASS donors=PASS bulk=PASS  /tmp/lincheck/deep_crash/S10_qyes_20261118_184701
+2026-11-18T18:58:55Z S11 q=yes rc=1 OVERALL: FAIL | linearizable keys=200  VIOLATING keys=0  timed-out keys=0  lost-write keys=0 | migration=PASS crashes=PASS replicas=PASS donors=PASS bulk=PASS  /tmp/lincheck/deep_crash/S11_qyes_20261118_185256
+2026-11-18T19:06:18Z S12 q=yes rc=1 OVERALL: FAIL | linearizable keys=198  VIOLATING keys=2  timed-out keys=0  lost-write keys=0 | migration=PASS crashes=PASS replicas=PASS donors=PASS bulk=PASS  /tmp/lincheck/deep_crash/S12_qyes_20261118_185855
+
+[validate] finished 2026-11-18T19:06:18Z

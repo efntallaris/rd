@@ -1,0 +1,12 @@
+== S11  kills: redis3 at +0.00
+  sg4: failure detection (election timeout) -> pre-candidate                      +0.00 ->  +0.63  =  0.63 s
+  sg4: election (pre-vote + vote) -> new leader                                   +0.63 ->  +0.63  =  0.00 s
+  sg4 new leader: probe peers + donor for durable state                           +0.63 ->  +0.64  =  0.00 s
+  sg1: donor decides the roll-forward (re-home / resume plan)                     +0.64 ->  +0.67  =  0.03 s
+  sg4 new leader: rebuild replication chain (dead-peer connect timeout)           +0.64 ->  +1.66  =  1.03 s
+  CLIENT pair A keys in flight (13 keys): outage median (typical -0.08 -> +1.91)  +0.00 ->  +1.91  =  1.91 s
+  CLIENT pair A keys in flight (13 keys): outage max                              +0.00 ->  +2.16  =  2.16 s
+  CLIENT pair A keys in flight: served again (median key)                         +0.00 ->  +1.91  =  1.91 s
+  CLIENT unaffected keys: outage median (probe threads stuck on dead keys)        +0.00 ->  +0.09  =  0.09 s
+  CLIENT unaffected keys: outage max                                              +0.00 ->  +0.78  =  0.78 s
+wrote /users/entall/rd/experiments/2026-11-07_crash_suite_commit_point/figures/S11_recovery.png

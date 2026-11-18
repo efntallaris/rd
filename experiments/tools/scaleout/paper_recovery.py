@@ -18,8 +18,7 @@ import sys, json, re, math
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.lines import Line2D
-from matplotlib.patches import Patch, FancyBboxPatch
+from matplotlib.patches import FancyBboxPatch
 
 src, out = sys.argv[1], sys.argv[2]
 WIDTH = float(sys.argv[3]) if len(sys.argv) > 3 else 3.33
@@ -45,6 +44,10 @@ def find(pat):
 
 # ---- what happened -------------------------------------------------------------------------------
 kills = [t for h, t in d.get("kills", [])] or [0.0]
+# A no-fault baseline (HEALTHY): the JSON carries no kills, t=0 is the migration start. Keep the
+# 0.0 above as the time origin, but draw none of the crash furniture -- no red crash line, no
+# outage arrow -- or the figure invents a fault that never happened.
+NO_FAULT = not d.get("kills")
 dead = []                                   # groups that lost their leader: (sg, no-leader start, leader at)
 for n, a, b in find(r"failure detection"):
     g = n.split(":")[0]
@@ -155,11 +158,25 @@ for it in sorted(rec):
 #   Recovery: plan, chain rebuild, stalled forward / re-forward (up to 2 lanes)
 #   Copy / Replication / Index update: the pair's rounds
 REC_H = 1.3
+# Recipient replicas that logged an index update, ordered by when they FIRST finished one, so
+# the leader sits on top and the chain order reads downward. Each gets its own sub-row in the
+# "Replica index update" lane with its host name, because a bare tick does not say WHICH replica
+# finished -- which is the whole question that lane answers.
+IDXREP_HOSTS = []
+for _r in rounds:
+    for _z in sorted(_r.get("idx_done") or [], key=lambda q: q["t"]):
+        if _z["host"] not in IDXREP_HOSTS:
+            IDXREP_HOSTS.append(_z["host"])
+IDXREP_H = max(1.0, 0.40 * len(IDXREP_HOSTS)) if IDXREP_HOSTS else 0.0
+
 layout = [("donor", "Donor", 1.0), ("recip", "Recipient", 1.0), ("rec", "Recipient\nrecovery" if COMPACT else "Recipient recovery", REC_H),
           ("copy", "Recipient (L)\ntransfer" if COMPACT else "Recipient (L) transfer", 1.0),
           ("idx", "Index\nupdate" if COMPACT else "Index update", 1.0),
           ("repl", "Chain\nreplication" if COMPACT else "Chain replication", 1.0),
-          ("async", "Async chain\nreplication" if COMPACT else "Async chain replication", 1.0)]
+          ("async", "Async chain\nreplication" if COMPACT else "Async chain replication", 1.0),
+          ("idxrep", "Replica index\nupdate" if COMPACT else "Replica index update", IDXREP_H)]
+if not IDXREP_HOSTS:
+    layout = [t for t in layout if t[0] != "idxrep"]
 RECIP_HOSTS, DONOR_HOSTS = ("redis3", "redis4", "redis5"), ("redis0", "redis1", "redis2")
 side_of = lambda h: "recip" if h in RECIP_HOSTS else "donor"
 faults = d.get("faults", [])
@@ -209,7 +226,7 @@ for key, lab, h in layout:                  # y grows downward in this loop, fli
 TOTAL = top
 Y = {k: TOTAL - v for k, v in Y.items()}
 edges = [(TOTAL - b, TOTAL - a) for a, b in edges]
-LEG_IN = 0.30 if COMPACT else 0.22   # legend band above the top panel (in)
+LEG_IN = 0.0   # legend band above the top panel (in); 0 since 2026-11-11 -- no legend, see below
 HEIGHT = (0.95 if COMPACT else 0.9) + 0.33 * TOTAL + (0.25 if COMPACT else 0.2) + LEG_IN
 H = 0.56
 
@@ -250,12 +267,21 @@ def short_of(lab):
     return m.group(1) if m else lab.split()[-1]
 
 
+# Flow arrows (FLOW_ARROWS=0 turns them off): every bar drawn while _CUR_ROUND is set is
+# recorded, so one round can be followed down the lanes it passes through after the fact,
+# without threading positions through the round loop's many branches.
+_BARS = []
+_CUR_ROUND = [None]
+
+
 def bar(y, a, b, fill, txt="", txtcol=INK, h=H, hatch=None, edge=None, lw=0.0, z=2, fs=None, ls=0.85):
     """A box from a to b (s) on row y: slightly rounded corners, and a hair of white on each side
     so boxes that touch stay apart."""
     g = GAP_X if (b - a) > 3 * GAP_X else 0.0
     w = max(b - a - g, 1e-6)
     r = min(RND_X, w / 2, (h / 2) / ASPECT)
+    if _CUR_ROUND[0] is not None:
+        _BARS.append((_CUR_ROUND[0], y, a, b, fill))
     ax.add_patch(FancyBboxPatch((a + g / 2, y - h / 2), w, h,
                                 boxstyle="round,pad=0,rounding_size=%.6g" % r, mutation_aspect=ASPECT,
                                 facecolor=fill, hatch=hatch, zorder=z,
@@ -385,6 +411,7 @@ elif RF_NOTE and not RF_DONE:   # no refetch bar (the donor asked the recipient,
     ax.text(RF["t"], y, "refetch: " + RF_NOTE, fontsize=FS - 0.3, color=INK, va="center")
 # the pair's rounds: copy, replication to F1, index update
 for r, n in zip(rounds, num):
+    _CUR_ROUND[0] = n
     ca, cb = r["copy"]
     if cb is None:           # its donor died mid-copy: the copy ends at that kill
         cb = next((kt for kt in sorted(kills) if kt > ca), ca + 0.05)
@@ -461,8 +488,10 @@ for r, n in zip(rounds, num):
     if aw and aw[0] is not None:
         kw = next((t for t in sorted(kills) if aw[0] < t < aw[1]), None)
         if kw is not None:
-            bar(Y["async"], aw[0], kw, rc, "held" if fits("held", FS - 1.0, aw[0], kw, pad=0.16) else "",
-                txtcol=rt, fs=FS - 1.0)
+            # "held" on every lane (reverted 2026-11-11): the bar is the forward F1 was holding
+            # when the leader died, and the x marker already says the crash stopped it.
+            _al = "held" if fits("held", FS - 1.0, aw[0], kw, pad=0.16) else ""
+            bar(Y["async"], aw[0], kw, rc, _al, txtcol=rt, fs=FS - 1.0)
             ax.plot([kw], [Y["async"]], marker="x", color=RED, ms=6.0 if not COMPACT else 5.2, mew=2.0,
                     zorder=6, clip_on=False)
     if aa is not None and ab is not None and ab > aa:
@@ -488,10 +517,68 @@ for r, n in zip(rounds, num):
                 lab2 = who
                 f_ = next((f for f in (FS - 1.0, FS - 1.8) if fits(lab2, f, a, b, pad=0.01)), None)
             bar(Y[key], a, b, rc, lab2 if f_ else "", txtcol=rt, fs=f_ or DFS, ls=1.35)
-for kt in kills:
+    # Per-replica index update: one tick per recipient replica, at the moment IT finished
+    # indexing this round, joined by a thin line from the first to the last. The leader
+    # finishing says nothing about the followers, so the SPREAD is the point -- in S12 the
+    # leader indexes round 1 before the crash and the last replica only ~2 s later, after a new
+    # leader has taken over. Labelled with the spread when it is big enough to matter.
+    _idone = r.get("idx_done") or []
+    if _idone and IDXREP_HOSTS:
+        # one sub-row per replica, named; a thin line joins THIS round's ticks across the rows so
+        # the round they belong to is obvious, and the spread is labelled when it is big enough
+        # to matter (in normal operation every replica lands within ~10 ms of the leader).
+        _lh = IDXREP_H / len(IDXREP_HOSTS)
+        _pts = []
+        for _z in sorted(_idone, key=lambda q: q["t"]):
+            _ri = IDXREP_HOSTS.index(_z["host"])
+            _yy = Y["idxrep"] + IDXREP_H / 2 - _lh * (_ri + 0.5)
+            _pts.append((_z["t"], _yy))
+            ax.plot([_z["t"]], [_yy], marker="|", color=rc,
+                    ms=(6.2 if not COMPACT else 5.4) * min(1.0, _lh / 0.40), mew=1.6,
+                    zorder=3, clip_on=False)
+        if len(_pts) > 1:
+            ax.plot([q[0] for q in _pts], [q[1] for q in _pts], color=rc, lw=0.65, zorder=2)
+_CUR_ROUND[0] = None
+# One round's path down the figure: donor -> recipient (L) transfer -> index update ->
+# chain replication -> async chain replication, in the order the lanes are DRAWN, so an
+# arrow never crosses a lane it skips. Each arrow leaves the bottom edge of a round's bar
+# and lands on the top edge of that same round's next bar, both at the bar's START -- which
+# is what makes the pipelining legible: round 2's copy begins while round 1 is still
+# replicating, and the arrows show that overlap instead of hiding it.
+if _os.environ.get("FLOW_ARROWS", "1") != "0":
+    _order = [k for k in ("donor", "copy", "idx", "repl", "async") if k in Y]
+    _by_round = {}
+    for _rn, _by, _a, _b, _fill in _BARS:
+        if _a is None:
+            continue
+        for _k in _order:
+            if abs(_by - Y[_k]) < 1e-6:
+                _by_round.setdefault(_rn, {}).setdefault(_k, []).append((_a, _fill))
+                break
+    for _rn in sorted(_by_round):
+        _lanes = {k: sorted(v) for k, v in _by_round[_rn].items()}
+        # A round can appear more than once per lane: a round the crash cut is SENT AGAIN, so
+        # its donor/copy/idx/repl bars each occur twice. Chain the i-th bar of each lane to the
+        # i-th of the next -- one arrow path per episode -- or the resend is left unconnected
+        # while the arrows all hang off the episode that died.
+        for _ep in range(max(len(v) for v in _lanes.values())):
+            _seq = [(k, _lanes[k][_ep][0], _lanes[k][_ep][1]) for k in _order
+                    if k in _lanes and _ep < len(_lanes[k])]
+            for (_k1, _x1, _c1), (_k2, _x2, _c2) in zip(_seq, _seq[1:]):
+                ax.annotate("", xy=(_x2, Y[_k2] + H / 2), xytext=(_x1, Y[_k1] - H / 2), zorder=1.2,
+                            arrowprops=dict(arrowstyle="-|>", color=_c1, lw=0.7,
+                                            shrinkA=0.5, shrinkB=0.5, mutation_scale=5.5,
+                                            connectionstyle="arc3,rad=0.0"))
+for kt in (() if NO_FAULT else kills):
     for a_ in (ax, ay):
         # behind the boxes and their labels in the top panel; over the throughput frame below
         a_.axvline(kt, color=RED, ls=(0, (3, 2)), lw=0.8, zorder=1.5 if a_ is ax else 2.5)
+if IDXREP_HOSTS:
+    _lh = IDXREP_H / len(IDXREP_HOSTS)
+    for _ri, _h in enumerate(IDXREP_HOSTS):
+        _yy = Y["idxrep"] + IDXREP_H / 2 - _lh * (_ri + 0.5)
+        ax.text(x0 + 0.02 * (x1 - x0), _yy, _h, fontsize=FS - 2.4, color=MUTED,
+                ha="left", va="center", zorder=4)
 ax.set_yticks([Y[k] for k, _, _ in layout])
 ax.set_yticklabels([lab for _, lab, _ in layout], linespacing=0.85, fontsize=FT)
 ax.set_ylim(0, TOTAL)   # no labels above the rows
@@ -499,16 +586,9 @@ ax.tick_params(axis="y", length=0, pad=2)
 # the time ticks of the bottom panel, without numbers
 ax.tick_params(axis="x", length=2.5, width=0.45, color="#000000", labelbottom=False)
 ax.set_ylabel("Phase", fontsize=FT, color=INK, labelpad=2)
-# legend: what the marks mean, one band above the top panel
-leg = [Patch(facecolor="white", edgecolor=RED, hatch="/////", lw=0.6, label="faulty phase"),
-       Line2D([], [], color=RED, ls=(0, (3, 2)), lw=0.8, label="crash"),
-       Line2D([], [], color=RED, ls="none", marker="x", ms=5.5, mew=1.8, label="cut by the crash"),
-       Patch(facecolor=G["ctrl"], edgecolor=MUTED, lw=0.4, label="recovery step" if not COMPACT else "recovery"),
-       Patch(facecolor=G["fill"], edgecolor=MUTED, lw=0.4, label="replica refill" if not COMPACT else "refill"),
-       Line2D([], [], color=INK, marker="|", ls="none", ms=6, mew=1.4, label="replica in sync")]
-fig.legend(handles=leg, loc="upper center", ncol=4 if COMPACT else 7, fontsize=FS - 0.5, frameon=False,
-           bbox_to_anchor=(0.5, 1.0), handlelength=1.6, handleheight=0.8,
-           columnspacing=0.8, handletextpad=0.4, borderaxespad=0.1, labelspacing=0.25)
+# No legend band (2026-11-11). The marks are explained in the caption instead, and the band
+# cost ~0.22 in of height on every figure. LEG_IN above is the band's size: keep it 0 to
+# reclaim the space rather than leave it blank. `git log -S "fig.legend"` has the handles.
 FRAME = dict(color="#000000", lw=0.6)    # borders: each panel in a thin black box, flush with the data
 for s_ in ax.spines.values():
     s_.set_edgecolor(FRAME["color"]); s_.set_linewidth(FRAME["lw"])
@@ -526,7 +606,8 @@ if served is not None:
             va="top", ha="center")
 ay.set_xlim(x0, x1); ay.set_ylim(0, 440); ay.set_yticks([0, 150, 300])
 ay.set_ylabel("YCSB\nKops/s", fontsize=FT, color=INK, linespacing=0.9, labelpad=2)
-ay.set_xlabel("Time after the %s (s)" % ("crash" if FIRST_KIND == "kill" else "fault"), fontsize=FT, color=INK,
+ay.set_xlabel("Time after the %s (s)" % ("migration start" if NO_FAULT else
+                                          "crash" if FIRST_KIND == "kill" else "fault"), fontsize=FT, color=INK,
               labelpad=1)
 ay.tick_params(axis="both", length=2.5, width=0.45, pad=1.5, labelsize=FT - 0.5)
 for s_ in ay.spines.values():

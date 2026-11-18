@@ -1,0 +1,143 @@
+[run] start 2026-11-13T15:56:37Z  reps=2
+[run] arms: A_REP3_400 B_REP5_400_broken C_REP5_400_fixed D_REP3_800 E_REP5_800_fixed
+[run] skip A_REP3_400_r1 (already done)
+
+==================================================================
+[run] B_REP5_400_broken_r1  threads=400  15:56:37
+[run]   extra: -e raft_election_timeout=500 -e @/users/entall/rd/ansible/experiments/custom_scaleout_3to6/topology_5replica.yml
+==================================================================
+[setup 15:56:41] cluster ready (redis, redisraft, ycsb, workloads, lincheck present and built from the current source)
+[run] B_REP5_400_broken_r1 collected -> /users/entall/rd/experiments/2026-11-13_client_confound/data/B_REP5_400_broken_r1
+[run]   threads=400 rc=0
+[run]   args=-e raft_election_timeout=500 -e @/users/entall/rd/ansible/experiments/custom_scaleout_3to6/topology_5replica.yml
+[run]   [lin 16:02:05] OVERALL: PASS (lincheck rc=0, postcheck rc=0)
+[run]   /users/entall/rd/experiments/2026-11-13_client_confound/data/B_REP5_400_broken_r1/exp/ycsb/ycsb0/tmp/ycsb_output_load_ycsb0:[OVERALL], Throughput(ops/sec), 13297.872340425532
+[run]   /users/entall/rd/experiments/2026-11-13_client_confound/data/B_REP5_400_broken_r1/exp/ycsb/ycsb0/tmp/ycsb_output_ycsb0:[OVERALL], Throughput(ops/sec), 119041.82597741287
+[run]   /users/entall/rd/experiments/2026-11-13_client_confound/data/B_REP5_400_broken_r1/exp/ycsb/ycsb1/tmp/ycsb_output_load_ycsb1:[OVERALL], Throughput(ops/sec), 13313.215585337712
+[run]   /users/entall/rd/experiments/2026-11-13_client_confound/data/B_REP5_400_broken_r1/exp/ycsb/ycsb1/tmp/ycsb_output_ycsb1:[OVERALL], Throughput(ops/sec), 119709.51842991317
+
+==================================================================
+[run] C_REP5_400_fixed_r1  threads=400  16:02:05
+[run]   extra: -e raft_election_timeout=500 -e @/users/entall/rd/ansible/experiments/custom_scaleout_3to6/topology_5replica.yml -e ycsb_preconnect=10.10.1.4:8003,10.10.1.5:8003,10.10.1.6:8003,10.10.1.1:8003,10.10.1.2:8003,10.10.1.5:8001,10.10.1.6:8001,10.10.1.4:8001,10.10.1.6:8002,10.10.1.4:8002,10.10.1.5:8002
+==================================================================
+[setup 16:02:09] cluster ready (redis, redisraft, ycsb, workloads, lincheck present and built from the current source)
+[run] C_REP5_400_fixed_r1 collected -> /users/entall/rd/experiments/2026-11-13_client_confound/data/C_REP5_400_fixed_r1
+[run]   threads=400 rc=0
+[run]   args=-e raft_election_timeout=500 -e @/users/entall/rd/ansible/experiments/custom_scaleout_3to6/topology_5replica.yml -e ycsb_preconnect=10.10.1.4:8003,10.10.1.5:8003,10.10.1.6:8003,10.10.1.1:8003,10.10.1.2:8003,10.10.1.5:8001,10.10.1.6:8001,10.10.1.4:8001,10.10.1.6:8002,10.10.1.4:8002,10.10.1.5:8002
+[run]   [lin 16:07:38] OVERALL: PASS (lincheck rc=0, postcheck rc=0)
+[run]   /users/entall/rd/experiments/2026-11-13_client_confound/data/C_REP5_400_fixed_r1/exp/ycsb/ycsb0/tmp/ycsb_output_load_ycsb0:[OVERALL], Throughput(ops/sec), 13421.617752326414
+[run]   /users/entall/rd/experiments/2026-11-13_client_confound/data/C_REP5_400_fixed_r1/exp/ycsb/ycsb0/tmp/ycsb_output_ycsb0:[OVERALL], Throughput(ops/sec), 122405.3574399645
+[run]   /users/entall/rd/experiments/2026-11-13_client_confound/data/C_REP5_400_fixed_r1/exp/ycsb/ycsb1/tmp/ycsb_output_load_ycsb1:[OVERALL], Throughput(ops/sec), 13415.615776764154
+[run]   /users/entall/rd/experiments/2026-11-13_client_confound/data/C_REP5_400_fixed_r1/exp/ycsb/ycsb1/tmp/ycsb_output_ycsb1:[OVERALL], Throughput(ops/sec), 122237.63419394907
+
+==================================================================
+[run] D_REP3_800_r1  threads=800  16:07:38
+[run]   extra: -e raft_election_timeout=500
+==================================================================
+[setup 16:07:42] cluster ready (redis, redisraft, ycsb, workloads, lincheck present and built from the current source)
+[run] D_REP3_800_r1 collected -> /users/entall/rd/experiments/2026-11-13_client_confound/data/D_REP3_800_r1
+[run]   threads=800 rc=0
+[run]   args=-e raft_election_timeout=500
+[run]   [lin 16:13:13] OVERALL: PASS (lincheck rc=0, postcheck rc=0)
+[run]   /users/entall/rd/experiments/2026-11-13_client_confound/data/D_REP3_800_r1/exp/ycsb/ycsb0/tmp/ycsb_output_load_ycsb0:[OVERALL], Throughput(ops/sec), 13836.361959228854
+[run]   /users/entall/rd/experiments/2026-11-13_client_confound/data/D_REP3_800_r1/exp/ycsb/ycsb0/tmp/ycsb_output_ycsb0:[OVERALL], Throughput(ops/sec), 125356.66607530936
+[run]   /users/entall/rd/experiments/2026-11-13_client_confound/data/D_REP3_800_r1/exp/ycsb/ycsb1/tmp/ycsb_output_load_ycsb1:[OVERALL], Throughput(ops/sec), 13828.708398635568
+[run]   /users/entall/rd/experiments/2026-11-13_client_confound/data/D_REP3_800_r1/exp/ycsb/ycsb1/tmp/ycsb_output_ycsb1:[OVERALL], Throughput(ops/sec), 124982.56329534874
+
+==================================================================
+[run] E_REP5_800_fixed_r1  threads=800  16:13:14
+[run]   extra: -e raft_election_timeout=500 -e @/users/entall/rd/ansible/experiments/custom_scaleout_3to6/topology_5replica.yml -e ycsb_preconnect=10.10.1.4:8003,10.10.1.5:8003,10.10.1.6:8003,10.10.1.1:8003,10.10.1.2:8003,10.10.1.5:8001,10.10.1.6:8001,10.10.1.4:8001,10.10.1.6:8002,10.10.1.4:8002,10.10.1.5:8002
+==================================================================
+[setup 16:13:17] cluster ready (redis, redisraft, ycsb, workloads, lincheck present and built from the current source)
+[run] start 2026-11-13T17:14:16Z  reps=2
+[run] arms: A_REP3_400 B_REP5_400_broken C_REP5_400_fixed D_REP3_800 E_REP5_800_fixed
+[run] skip A_REP3_400_r1 (already done)
+[run] skip B_REP5_400_broken_r1 (already done)
+[run] skip C_REP5_400_fixed_r1 (already done)
+[run] skip D_REP3_800_r1 (already done)
+
+==================================================================
+[run] E_REP5_800_fixed_r1  threads=800  17:14:16
+[run]   extra: -e raft_election_timeout=500 -e @/users/entall/rd/ansible/experiments/custom_scaleout_3to6/topology_5replica.yml -e ycsb_preconnect=10.10.1.4:8003,10.10.1.5:8003,10.10.1.6:8003,10.10.1.1:8003,10.10.1.2:8003,10.10.1.5:8001,10.10.1.6:8001,10.10.1.4:8001,10.10.1.6:8002,10.10.1.4:8002,10.10.1.5:8002
+==================================================================
+[setup 17:14:19] cluster ready (redis, redisraft, ycsb, workloads, lincheck present and built from the current source)
+[run] E_REP5_800_fixed_r1 collected -> /users/entall/rd/experiments/2026-11-13_client_confound/data/E_REP5_800_fixed_r1
+[run]   threads=800 rc=0
+[run]   args=-e raft_election_timeout=500 -e @/users/entall/rd/ansible/experiments/custom_scaleout_3to6/topology_5replica.yml -e ycsb_preconnect=10.10.1.4:8003,10.10.1.5:8003,10.10.1.6:8003,10.10.1.1:8003,10.10.1.2:8003,10.10.1.5:8001,10.10.1.6:8001,10.10.1.4:8001,10.10.1.6:8002,10.10.1.4:8002,10.10.1.5:8002
+[run]   [lin 17:19:50] OVERALL: PASS (lincheck rc=0, postcheck rc=0)
+[run]   /users/entall/rd/experiments/2026-11-13_client_confound/data/E_REP5_800_fixed_r1/exp/ycsb/ycsb0/tmp/ycsb_output_load_ycsb0:[OVERALL], Throughput(ops/sec), 13308.490817141335
+[run]   /users/entall/rd/experiments/2026-11-13_client_confound/data/E_REP5_800_fixed_r1/exp/ycsb/ycsb0/tmp/ycsb_output_ycsb0:[OVERALL], Throughput(ops/sec), 119987.00139900197
+[run]   /users/entall/rd/experiments/2026-11-13_client_confound/data/E_REP5_800_fixed_r1/exp/ycsb/ycsb1/tmp/ycsb_output_load_ycsb1:[OVERALL], Throughput(ops/sec), 13325.042195966955
+[run]   /users/entall/rd/experiments/2026-11-13_client_confound/data/E_REP5_800_fixed_r1/exp/ycsb/ycsb1/tmp/ycsb_output_ycsb1:[OVERALL], Throughput(ops/sec), 121901.05145192656
+
+==================================================================
+[run] A_REP3_400_r2  threads=400  17:19:51
+[run]   extra: -e raft_election_timeout=500
+==================================================================
+[setup 17:19:54] cluster ready (redis, redisraft, ycsb, workloads, lincheck present and built from the current source)
+[run] A_REP3_400_r2 collected -> /users/entall/rd/experiments/2026-11-13_client_confound/data/A_REP3_400_r2
+[run]   threads=400 rc=0
+[run]   args=-e raft_election_timeout=500
+[run]   [lin 17:25:26] OVERALL: PASS (lincheck rc=0, postcheck rc=0)
+[run]   /users/entall/rd/experiments/2026-11-13_client_confound/data/A_REP3_400_r2/exp/ycsb/ycsb0/tmp/ycsb_output_load_ycsb0:[OVERALL], Throughput(ops/sec), 13594.344752582925
+[run]   /users/entall/rd/experiments/2026-11-13_client_confound/data/A_REP3_400_r2/exp/ycsb/ycsb0/tmp/ycsb_output_ycsb0:[OVERALL], Throughput(ops/sec), 124819.8366885671
+[run]   /users/entall/rd/experiments/2026-11-13_client_confound/data/A_REP3_400_r2/exp/ycsb/ycsb1/tmp/ycsb_output_load_ycsb1:[OVERALL], Throughput(ops/sec), 13625.215732582432
+[run]   /users/entall/rd/experiments/2026-11-13_client_confound/data/A_REP3_400_r2/exp/ycsb/ycsb1/tmp/ycsb_output_ycsb1:[OVERALL], Throughput(ops/sec), 125260.28157138579
+
+==================================================================
+[run] B_REP5_400_broken_r2  threads=400  17:25:26
+[run]   extra: -e raft_election_timeout=500 -e @/users/entall/rd/ansible/experiments/custom_scaleout_3to6/topology_5replica.yml
+==================================================================
+[setup 17:25:29] cluster ready (redis, redisraft, ycsb, workloads, lincheck present and built from the current source)
+[run] B_REP5_400_broken_r2 collected -> /users/entall/rd/experiments/2026-11-13_client_confound/data/B_REP5_400_broken_r2
+[run]   threads=400 rc=0
+[run]   args=-e raft_election_timeout=500 -e @/users/entall/rd/ansible/experiments/custom_scaleout_3to6/topology_5replica.yml
+[run]   [lin 17:30:59] OVERALL: PASS (lincheck rc=0, postcheck rc=0)
+[run]   /users/entall/rd/experiments/2026-11-13_client_confound/data/B_REP5_400_broken_r2/exp/ycsb/ycsb0/tmp/ycsb_output_load_ycsb0:[OVERALL], Throughput(ops/sec), 13570.976205555053
+[run]   /users/entall/rd/experiments/2026-11-13_client_confound/data/B_REP5_400_broken_r2/exp/ycsb/ycsb0/tmp/ycsb_output_ycsb0:[OVERALL], Throughput(ops/sec), 119667.52907876697
+[run]   /users/entall/rd/experiments/2026-11-13_client_confound/data/B_REP5_400_broken_r2/exp/ycsb/ycsb1/tmp/ycsb_output_load_ycsb1:[OVERALL], Throughput(ops/sec), 13582.035494386091
+[run]   /users/entall/rd/experiments/2026-11-13_client_confound/data/B_REP5_400_broken_r2/exp/ycsb/ycsb1/tmp/ycsb_output_ycsb1:[OVERALL], Throughput(ops/sec), 119843.4335048979
+
+==================================================================
+[run] C_REP5_400_fixed_r2  threads=400  17:30:59
+[run]   extra: -e raft_election_timeout=500 -e @/users/entall/rd/ansible/experiments/custom_scaleout_3to6/topology_5replica.yml -e ycsb_preconnect=10.10.1.4:8003,10.10.1.5:8003,10.10.1.6:8003,10.10.1.1:8003,10.10.1.2:8003,10.10.1.5:8001,10.10.1.6:8001,10.10.1.4:8001,10.10.1.6:8002,10.10.1.4:8002,10.10.1.5:8002
+==================================================================
+[setup 17:31:02] cluster ready (redis, redisraft, ycsb, workloads, lincheck present and built from the current source)
+[run] C_REP5_400_fixed_r2 collected -> /users/entall/rd/experiments/2026-11-13_client_confound/data/C_REP5_400_fixed_r2
+[run]   threads=400 rc=0
+[run]   args=-e raft_election_timeout=500 -e @/users/entall/rd/ansible/experiments/custom_scaleout_3to6/topology_5replica.yml -e ycsb_preconnect=10.10.1.4:8003,10.10.1.5:8003,10.10.1.6:8003,10.10.1.1:8003,10.10.1.2:8003,10.10.1.5:8001,10.10.1.6:8001,10.10.1.4:8001,10.10.1.6:8002,10.10.1.4:8002,10.10.1.5:8002
+[run]   [lin 17:36:32] OVERALL: PASS (lincheck rc=0, postcheck rc=0)
+[run]   /users/entall/rd/experiments/2026-11-13_client_confound/data/C_REP5_400_fixed_r2/exp/ycsb/ycsb0/tmp/ycsb_output_load_ycsb0:[OVERALL], Throughput(ops/sec), 13508.64553314121
+[run]   /users/entall/rd/experiments/2026-11-13_client_confound/data/C_REP5_400_fixed_r2/exp/ycsb/ycsb0/tmp/ycsb_output_ycsb0:[OVERALL], Throughput(ops/sec), 118482.6081191576
+[run]   /users/entall/rd/experiments/2026-11-13_client_confound/data/C_REP5_400_fixed_r2/exp/ycsb/ycsb1/tmp/ycsb_output_load_ycsb1:[OVERALL], Throughput(ops/sec), 13529.358708397222
+[run]   /users/entall/rd/experiments/2026-11-13_client_confound/data/C_REP5_400_fixed_r2/exp/ycsb/ycsb1/tmp/ycsb_output_ycsb1:[OVERALL], Throughput(ops/sec), 119029.21303436109
+
+==================================================================
+[run] D_REP3_800_r2  threads=800  17:36:33
+[run]   extra: -e raft_election_timeout=500
+==================================================================
+[setup 17:36:36] cluster ready (redis, redisraft, ycsb, workloads, lincheck present and built from the current source)
+[run] D_REP3_800_r2 collected -> /users/entall/rd/experiments/2026-11-13_client_confound/data/D_REP3_800_r2
+[run]   threads=800 rc=0
+[run]   args=-e raft_election_timeout=500
+[run]   [lin 17:42:09] OVERALL: PASS (lincheck rc=0, postcheck rc=0)
+[run]   /users/entall/rd/experiments/2026-11-13_client_confound/data/D_REP3_800_r2/exp/ycsb/ycsb0/tmp/ycsb_output_load_ycsb0:[OVERALL], Throughput(ops/sec), 13782.964256179363
+[run]   /users/entall/rd/experiments/2026-11-13_client_confound/data/D_REP3_800_r2/exp/ycsb/ycsb0/tmp/ycsb_output_ycsb0:[OVERALL], Throughput(ops/sec), 123269.7188437325
+[run]   /users/entall/rd/experiments/2026-11-13_client_confound/data/D_REP3_800_r2/exp/ycsb/ycsb1/tmp/ycsb_output_load_ycsb1:[OVERALL], Throughput(ops/sec), 13784.230839919133
+[run]   /users/entall/rd/experiments/2026-11-13_client_confound/data/D_REP3_800_r2/exp/ycsb/ycsb1/tmp/ycsb_output_ycsb1:[OVERALL], Throughput(ops/sec), 122475.77517232209
+
+==================================================================
+[run] E_REP5_800_fixed_r2  threads=800  17:42:09
+[run]   extra: -e raft_election_timeout=500 -e @/users/entall/rd/ansible/experiments/custom_scaleout_3to6/topology_5replica.yml -e ycsb_preconnect=10.10.1.4:8003,10.10.1.5:8003,10.10.1.6:8003,10.10.1.1:8003,10.10.1.2:8003,10.10.1.5:8001,10.10.1.6:8001,10.10.1.4:8001,10.10.1.6:8002,10.10.1.4:8002,10.10.1.5:8002
+==================================================================
+[setup 17:42:13] cluster ready (redis, redisraft, ycsb, workloads, lincheck present and built from the current source)
+[run] E_REP5_800_fixed_r2 collected -> /users/entall/rd/experiments/2026-11-13_client_confound/data/E_REP5_800_fixed_r2
+[run]   threads=800 rc=0
+[run]   args=-e raft_election_timeout=500 -e @/users/entall/rd/ansible/experiments/custom_scaleout_3to6/topology_5replica.yml -e ycsb_preconnect=10.10.1.4:8003,10.10.1.5:8003,10.10.1.6:8003,10.10.1.1:8003,10.10.1.2:8003,10.10.1.5:8001,10.10.1.6:8001,10.10.1.4:8001,10.10.1.6:8002,10.10.1.4:8002,10.10.1.5:8002
+[run]   [lin 17:47:38] OVERALL: PASS (lincheck rc=0, postcheck rc=0)
+[run]   /users/entall/rd/experiments/2026-11-13_client_confound/data/E_REP5_800_fixed_r2/exp/ycsb/ycsb0/tmp/ycsb_output_load_ycsb0:[OVERALL], Throughput(ops/sec), 13446.88480502017
+[run]   /users/entall/rd/experiments/2026-11-13_client_confound/data/E_REP5_800_fixed_r2/exp/ycsb/ycsb0/tmp/ycsb_output_ycsb0:[OVERALL], Throughput(ops/sec), 120518.60712387029
+[run]   /users/entall/rd/experiments/2026-11-13_client_confound/data/E_REP5_800_fixed_r2/exp/ycsb/ycsb1/tmp/ycsb_output_load_ycsb1:[OVERALL], Throughput(ops/sec), 13466.199838405602
+[run]   /users/entall/rd/experiments/2026-11-13_client_confound/data/E_REP5_800_fixed_r2/exp/ycsb/ycsb1/tmp/ycsb_output_ycsb1:[OVERALL], Throughput(ops/sec), 121760.66311321905
+
+[run] all arms finished 2026-11-13T17:47:39Z

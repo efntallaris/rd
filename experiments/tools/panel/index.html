@@ -186,9 +186,10 @@ dialog { width: min(1760px, 97vw); }
 <body>
 <header>
   <h1>Experiment panel</h1>
-  <nav class="tabsnav"><a href="#dashboard" data-tab="dashboard">Dashboard</a><a href="#experiments" data-tab="experiments">Experiments</a><a href="#new" data-tab="new">+ New experiment</a></nav>
+  <nav class="tabsnav"><a href="#dashboard" data-tab="dashboard">Dashboard</a><a href="#experiments" data-tab="experiments">Experiments</a><a href="#new" data-tab="new">+ New experiment</a><a href="#rdma" data-tab="rdma">RDMA bandwidth</a></nav>
   <span id="conn" title="live connection"></span>
   <span id="status" class="pill">connecting…</span>
+  <button class="sm" id="signOut" style="display:none" title="forget the password in this browser">sign out</button>
   <div class="nodes" id="nodes"></div>
 </header>
 <main>
@@ -200,6 +201,8 @@ dialog { width: min(1760px, 97vw); }
         <button class="sm danger" id="stopBtn" style="display:none">Stop run</button></h2>
       <div id="liveHead" class="muted">Nothing running.</div>
       <div class="chips" id="liveScen" style="margin-top:8px"></div>
+      <div id="bwNote" class="alert" style="display:none">A <b>raw RDMA bandwidth</b> run is in progress — no YCSB series and no cluster topology behind it.
+        <a href="#rdma" data-tab="rdma">Open the RDMA bandwidth tab</a> for the measurements.</div>
       <div class="rgrid live">
         <div id="livePlot" style="margin-top:12px"></div>
         <div>
@@ -274,6 +277,44 @@ dialog { width: min(1760px, 97vw); }
       </div>
     </div>
   </section>
+
+  <section class="tab-page" data-tab="rdma" hidden>
+    <div class="card">
+      <h2>Raw RDMA bandwidth <span class="sp"></span>
+        <span class="pill" id="bwState">idle</span>
+        <button class="sm danger" id="bwStop" style="display:none">Stop</button>
+        <button class="sm" id="bwQueue">Add to queue</button>
+        <button class="pri" id="bwRun">Run now</button></h2>
+      <div class="muted" style="margin:-4px 0 10px">perftest between the donor and recipient hosts, connected with rdma_cm the way
+        <span class="mono">rdma_migration/rdma_server.c</span> connects, so the device, GID and MTU are the migration's. No redis, no playbook:
+        this is the ceiling the migration throughput is read against. It holds the cluster lock while it runs.</div>
+      <label for="bwNic">NIC <span style="opacity:.7">· which link to measure; the ceiling follows its speed</span></label>
+      <select id="bwNic"><option value="">loading…</option></select>
+      <div class="muted" id="bwNicInfo" style="margin:3px 0 2px"></div>
+      <label style="margin-top:10px">Scenarios</label>
+      <div class="chips" id="bwScen"></div>
+      <div class="muted" id="bwScenOrder" style="margin:4px 0 2px"></div>
+      <label style="margin-top:10px">Settings <span style="opacity:.7">· blank uses the default, shown greyed</span></label>
+      <div class="envgrid" id="bwEnv"></div>
+      <div class="err" id="bwErr" style="margin-top:8px"></div>
+    </div>
+
+    <div class="card">
+      <h2>Measurements <span class="sp"></span><span class="muted" id="bwInfo" style="text-transform:none;letter-spacing:0;font-weight:400"></span></h2>
+      <div id="bwTable" class="muted">No measurements yet — start a run above.</div>
+      <div id="bwLinks" style="margin-top:10px;display:flex;gap:6px;flex-wrap:wrap"></div>
+    </div>
+
+    <div class="card">
+      <h2>Log <span class="sp"></span><span class="muted" style="text-transform:none;letter-spacing:0;font-weight:400">run.log of the scenario in progress</span></h2>
+      <pre class="log" id="bwLog" style="max-height:260px">Nothing running.</pre>
+    </div>
+
+    <div class="card">
+      <h2>Past runs <span class="sp"></span><button class="sm" id="bwHistRefresh">refresh</button></h2>
+      <div id="bwHist" class="muted">loading…</div>
+    </div>
+  </section>
 </main>
 
 <dialog id="dlg"><div class="hd"><span class="t" id="dlgTitle"></span><button class="sm" id="dlgBottom">end</button><button class="sm" id="dlgClose">close</button></div><div class="bd" id="dlgBody"></div></dialog>
@@ -287,17 +328,26 @@ const store = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? 
                 set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} } };
 async function api(path, body) {
   const r = await fetch(path, body ? {method: "POST", headers: {"Content-Type": "application/json", "X-Panel": "1"}, body: JSON.stringify(body)} : {});
+  if (r.status === 401) { location.replace("/login"); throw new Error("signed out"); }
   const j = await r.json().catch(() => ({error: "bad reply"}));
   if (!r.ok) throw new Error(j.error || r.statusText);
   return j;
 }
+$("#signOut").onclick = async () => {
+  try { await api("/api/logout", {}); } catch {}
+  location.replace("/login");
+};
 
 // ------------------------------------------------------------------ launch form
 let RUNNERS = [], ENVF = [], selected = [];
 async function loadRunners() {
   const r = await api("/api/runners");
   RUNNERS = r.runners; ENVF = r.env_fields;
-  $("#runner").innerHTML = RUNNERS.map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("");
+  $("#signOut").style.display = r.password ? "" : "none";
+  // rdmabw has its own tab (it is not a scale-out run): keep it out of this dropdown
+  $("#runner").innerHTML = RUNNERS.filter(x => x.family !== "rdmabw")
+    .map(x => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join("");
+  bwInit();
   const last = store.get("form", null);
   if (last) fillForm(last, false); else { $("#runner").value = RUNNERS[0].id; onRunner(true); }
 }
@@ -309,7 +359,7 @@ function onRunner(useSuite) {
   selected = selected.filter(s => r.scenarios.some(x => x.id === s));
   renderScen();
   const vals = collectEnv();
-  $("#env").innerHTML = ENVF.map(([n, help]) => {
+  $("#env").innerHTML = (r.env_fields || ENVF).map(([n, help]) => {
     const wide = /ARGS/.test(n) ? "wide" : "";
     const def = r.defaults[n];
     return `<div class="${wide}"><label title="${esc(help)}">${n} <span style="opacity:.7">· ${esc(help)}</span></label><input data-env="${n}" value="${esc(vals[n] || "")}" placeholder="${esc(def !== undefined && def !== "" ? def : "")}" title="${esc(help)}"></div>`;
@@ -384,7 +434,7 @@ let SAMPLES = new Map();
 function connect() {
   const es = new EventSource("/api/stream");
   es.onopen = () => $("#conn").classList.add("on");
-  es.onerror = () => { $("#conn").classList.remove("on"); };
+  es.onerror = () => { $("#conn").classList.remove("on"); api("/api/health").catch(() => {}); };   // 401 -> back to /login
   es.addEventListener("state", e => { STATE = JSON.parse(e.data); stateRecv = Date.now() / 1000; renderState(); scheduleTopo(); });
   es.addEventListener("topo", e => {
     const d = JSON.parse(e.data);
@@ -488,6 +538,7 @@ window.rerunJob = id => { const j = STATE.jobs.find(x => x.id === id); if (j) fi
 function renderLive(a) {
   $("#stopBtn").style.display = a ? "" : "none";
   if (!a) {
+    renderBw(null);
     $("#liveHead").innerHTML = "Nothing running. The chart and logs show the last run until a new one starts.";
     $("#liveScen").innerHTML = ""; return;
   }
@@ -504,6 +555,7 @@ function renderLive(a) {
     <span>now</span><span>${a.current ? `<b>${esc(a.current)}</b> for ${curEl}` : "between scenarios"}${a.task ? ` · <span class="mono">${esc(a.task.slice(0, 90))}</span>` : ""}</span>
     ${(a.events || []).length ? `<span>faults</span><span class="mono" style="color:var(--bad)">${a.events.map(e => esc(e.replace(/^\[crash_inject /, "[").replace(/\s+t_(kill|arm)=.*$/, ""))).join("<br>")}</span>` : ""}
   </div>`;
+  renderBw(a);
   const byScen = {}; rows.forEach(r => byScen[r.scenario] = r);
   const seen = {};
   $("#liveScen").innerHTML = a.scenarios.map(s => {
@@ -514,6 +566,187 @@ function renderLive(a) {
   }).join("");
   scheduleChart();
 }
+
+// ------------------------------------------------- RDMA bandwidth tab (runner "rdmabw")
+// Its own page: perftest between host pairs, no YCSB series and no cluster topology, so none of
+// the dashboard's charts fit it. Launch, live measurements, the files of each run, past runs.
+const fmtBytes = b => b >= 1048576 ? (b / 1048576) + " MiB" : b >= 1024 ? (b / 1024) + " KiB" : b + " B";
+const bwRunner = () => RUNNERS.find(r => r.id === "rdmabw");
+let bwSel = [], bwDir = null, bwBusy = false, bwLogSeen = 0;
+
+let BWNICS = [];
+async function bwLoadNics() {
+  try {
+    const r = await api("/api/nics");
+    BWNICS = r.nics || [];
+    const want = store.get("bwNic", null);
+    const sel = $("#bwNic");
+    sel.innerHTML = BWNICS.map(n => {
+      const sp = n.speed_mbps ? (n.speed_mbps / 1000) + " Gb/s" : "no link";
+      const label = `${n.iface}${n.ibdev ? " · " + n.ibdev : ""} — ${sp}${n.cidr ? " — " + n.cidr : ""}${n.usable ? "" : "  (" + n.why + ")"}`;
+      return `<option value="${esc(n.iface)}"${n.usable ? "" : " disabled"}>${esc(label)}</option>`;
+    }).join("") || `<option value="">no interface found</option>`;
+    const usable = BWNICS.filter(n => n.usable);
+    sel.value = (want && usable.some(n => n.iface === want)) ? want : (usable[0] ? usable[0].iface : "");
+    bwNicInfo();
+  } catch (e) { $("#bwNic").innerHTML = `<option value="">${esc(e.message)}</option>`; }
+}
+function bwNicInfo() {
+  const n = BWNICS.find(x => x.iface === $("#bwNic").value);
+  if (!n) { $("#bwNicInfo").textContent = ""; return; }
+  const gb = n.speed_mbps / 1000;
+  const ceil = (gb * 0.924).toFixed(1);
+  const expNet = (bwRunner() || {defaults: {}}).defaults.BW_NET || "10.10.1.";
+  const isExp = n.cidr.startsWith(expNet);
+  $("#bwNicInfo").innerHTML = `up on all ${n.hosts} hosts · ceiling <b>${ceil} Gb/s</b> ` +
+    `<span class="muted">(92.4% of ${gb} Gb/s: the payload a RoCE link carries at MTU 1024, ±1% — set BW_CEILING_GBPS to override)</span>` +
+    (isExp ? ` <span class="muted">· the network the migration runs on</span>`
+           : `<br><b style="color:var(--warn)">Not the migration's network.</b> <span class="muted">The panel's own ssh log tails, ansible and your terminal share this link; a run saturates it for as long as it lasts.</span>`);
+}
+$("#bwNic").onchange = () => { store.set("bwNic", $("#bwNic").value); bwNicInfo(); };
+
+function bwInit() {                         // after /api/runners
+  const r = bwRunner(); if (!r) return;
+  bwLoadNics();
+  bwSel = store.get("bwScen", null) || [...r.suite];
+  bwSel = bwSel.filter(s => r.scenarios.some(x => x.id === s));
+  bwRenderScen();
+  const saved = store.get("bwEnv", {});
+  $("#bwEnv").innerHTML = (r.env_fields || []).map(([n, help]) => {
+    const def = r.defaults[n];
+    const wide = /PAIRS|SIZES/.test(n) ? "wide" : "";
+    return `<div class="${wide}"><label title="${esc(help)}">${n} <span style="opacity:.7">· ${esc(help)}</span></label>` +
+      `<input data-bwenv="${n}" value="${esc(saved[n] || "")}" placeholder="${esc(def === undefined ? "" : def)}"></div>`;
+  }).join("");
+}
+function bwRenderScen() {
+  const r = bwRunner(); if (!r) return;
+  $("#bwScen").innerHTML = r.scenarios.map(s =>
+    `<span class="chip ${bwSel.includes(s.id) ? "on" : ""}" data-id="${esc(s.id)}" title="${esc((s.label ? s.label + " — " : "") + s.desc)}">${esc(s.id)}</span>`).join("");
+  $("#bwScenOrder").textContent = bwSel.length ? "runs in this order: " + bwSel.join(" ") : "pick at least one";
+}
+$("#bwScen").addEventListener("click", e => {
+  const id = e.target.dataset?.id; if (!id) return;
+  bwSel = bwSel.includes(id) ? bwSel.filter(x => x !== id) : [...bwSel, id];
+  store.set("bwScen", bwSel); bwRenderScen();
+});
+function bwEnv() {
+  const o = {};
+  document.querySelectorAll("[data-bwenv]").forEach(i => { if (i.value.trim()) o[i.dataset.bwenv] = i.value.trim(); });
+  store.set("bwEnv", o);
+  if ($("#bwNic").value) o.BW_IFACE = $("#bwNic").value;     // the dropdown, not a text field
+  return o;
+}
+async function bwLaunch(mode) {
+  $("#bwErr").style.color = ""; $("#bwErr").textContent = "";
+  try {
+    const j = await api("/api/launch", { runner: "rdmabw", scenarios: bwSel, env: bwEnv(), mode, name: "rdmabw" });
+    $("#bwErr").style.color = "var(--ok)";
+    $("#bwErr").textContent = (mode === "now" ? "started " : "queued ") + j.id + "  →  " + j.out_root;
+    bwLogSeen = 0; $("#bwLog").textContent = "";
+  } catch (e) {
+    $("#bwErr").textContent = e.message + (mode === "now" && /busy/.test(e.message) ? "  → “Add to queue” starts it when the cluster is free." : "");
+  }
+}
+$("#bwRun").onclick = () => bwLaunch("now");
+$("#bwQueue").onclick = () => bwLaunch("queue");
+$("#bwStop").onclick = async () => {
+  const a = STATE.active; if (!a) return;
+  if (!confirm("Stop the bandwidth run? The scenario in progress is lost.")) return;
+  try { await api("/api/stop", a.kind === "panel" ? { job_id: a.job_id } : { pid: a.pid }); } catch (e) { alert(e.message); }
+};
+
+// Called on every state tick. `a` is the active run (null when nothing runs).
+function renderBw(a) {
+  const live = !!a && a.family === "rdmabw";
+  $("#bwNote").style.display = live ? "" : "none";       // the dashboard's charts do not fit this run
+  $("#livePlot").style.display = live ? "none" : "";
+  $("#topoSec").style.display = live ? "none" : "";
+  $("#bwStop").style.display = live ? "" : "none";
+  $("#bwRun").disabled = $("#bwQueue").disabled = live;
+  const last = (STATE.jobs || [])[0];
+  const dir = live ? (a.current_dir || (a.rows.length ? a.rows[a.rows.length - 1].dir : a.out_root))
+                   : (last && last.runner === "rdmabw" ? last.out_root : null);
+  const pill = $("#bwState");
+  if (live) {
+    const done = a.rows.length, n = a.scenarios.length || done;
+    pill.className = "pill run";
+    pill.textContent = `running · ${a.current || "starting"} · ${done}/${n} done · ${a.started ? fmtDur(STATE.time - a.started) : ""}`;
+    const lines = LOGS.run || [];
+    if (lines.length !== bwLogSeen) { bwLogSeen = lines.length; $("#bwLog").innerHTML = lines.slice(-400).map(hl).join("\n"); $("#bwLog").scrollTop = $("#bwLog").scrollHeight; }
+  } else {
+    pill.className = "pill"; pill.textContent = STATE.busy ? "cluster busy" : "idle";
+  }
+  if (!dir || bwBusy) return;
+  bwBusy = true;
+  api("/api/bw?dir=" + encodeURIComponent(dir)).then(r => {
+    bwDir = r.dir || dir;
+    bwRenderTable(r.rows || []);
+    bwRenderLinks(bwDir, live ? a.out_root : (last ? last.out_root : bwDir));
+  }).catch(() => {}).finally(() => { bwBusy = false; });
+}
+
+function bwRenderTable(rows) {
+  $("#bwInfo").textContent = rows.length ? bwDir.replace(/^.*\//, "") + " · " + rows.length + " measurements" : "";
+  if (!rows.length) { $("#bwTable").innerHTML = `<span class="muted">No measurements yet — start a run above.</span>`; return; }
+  const isAgg = x => /^(mean|all)\(/.test(x.pair);
+  const agg = rows.filter(isAgg), per = rows.filter(x => !isAgg(x));
+  const pairs = [...new Set(per.map(x => x.pair))];
+  const sizes = [...new Set(rows.map(x => x.size_bytes))].sort((p, q) => p - q);
+  const find = (p, s) => rows.find(x => x.pair === p && x.size_bytes === s);
+  const cell = x => !x || x.gb_s === null ? `<td class="muted">–</td>` : `<td><b>${x.gb_s.toFixed(2)}</b> <span class="muted">Gb/s</span></td>`;
+  const bar = p => p === null ? "" : `<div style="height:5px;border-radius:3px;background:var(--soft);overflow:hidden"><div style="height:100%;width:${Math.min(100, p)}%;background:${p >= 80 ? "var(--ok)" : "var(--warn)"}"></div></div>`;
+  $("#bwTable").innerHTML = `<table><thead><tr><th>message size</th>` +
+    pairs.map(p => `<th>${esc(p)}</th>`).join("") +
+    (agg.length ? `<th>${esc(agg[0].pair)}</th><th style="width:150px">of the ceiling</th>` : "") +
+    `</tr></thead><tbody>` +
+    sizes.map(s => {
+      const g = agg.find(x => x.size_bytes === s);
+      return `<tr><td class="mono">${fmtBytes(s)}</td>` + pairs.map(p => cell(find(p, s))).join("") +
+        (agg.length ? cell(g) + `<td>${g && g.pct_of_ceiling !== null ? g.pct_of_ceiling + "% " + bar(g.pct_of_ceiling) : "–"}</td>` : "") + `</tr>`;
+    }).join("") + `</tbody></table>`;
+}
+
+function bwRenderLinks(dir, root) {
+  $("#bwLinks").innerHTML =
+    `<button class="sm" data-bwfile="${esc(dir)}/run.log">run.log</button>` +
+    `<button class="sm" data-bwfile="${esc(dir)}/results.csv">results.csv</button>` +
+    `<button class="sm" data-bwfiles="${esc(dir)}">files of this scenario</button>` +
+    `<button class="sm" data-bwfiles="${esc(dir)}/raw">raw perftest output</button>` +
+    (root && root !== dir ? `<button class="sm" data-bwfile="${esc(root)}/summary.txt">summary.txt</button>
+       <button class="sm" data-bwfile="${esc(root)}/panel_driver.log">driver log</button>` : "") +
+    `<span class="muted mono" style="align-self:center">${esc(dir)}</span>`;
+}
+
+async function bwLoadHist() {
+  try {
+    const h = await api("/api/history");
+    const runs = h.filter(r => (r.meta || {}).runner === "rdmabw");
+    if (!runs.length) { $("#bwHist").innerHTML = `<span class="muted">No bandwidth runs yet.</span>`; return; }
+    $("#bwHist").innerHTML = `<table><thead><tr><th>run</th><th>when</th><th>scenario</th><th>result</th><th>best</th><th></th></tr></thead><tbody>` +
+      runs.slice(0, 12).map(r => r.rows.map((x, i) => `<tr>
+        <td class="mono">${i ? "" : esc(r.name)}</td><td class="muted">${i ? "" : fmtTime(r.mtime)}</td>
+        <td><b>${esc(x.scenario)}</b></td>
+        <td><span class="pill ${x.overall === "PASS" ? "ok" : "bad"}">${esc(x.overall)}</span></td>
+        <td class="mono">${esc(x.lin)}</td>
+        <td style="white-space:nowrap">${x.dir ? `<button class="sm" data-bwfile="${esc(x.dir)}/run.log">run.log</button>
+          <button class="sm" data-bwfile="${esc(x.dir)}/results.csv">results.csv</button>
+          <button class="sm" data-bwshow="${esc(x.dir)}">show</button>
+          <button class="sm" data-bwfiles="${esc(x.dir)}">files</button>` : ""}</td></tr>`).join("") ||
+        `<tr><td class="mono">${esc(r.name)}</td><td class="muted">${fmtTime(r.mtime)}</td><td colspan="4" class="muted">no scenario finished</td></tr>`).join("") +
+      `</tbody></table>`;
+  } catch (e) { $("#bwHist").innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+}
+$("#bwHistRefresh").onclick = bwLoadHist;
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-bwfile], [data-bwfiles], [data-bwshow]"); if (!b) return;
+  if (b.dataset.bwfile) showFile(b.dataset.bwfile);
+  else if (b.dataset.bwfiles) showFiles(b.dataset.bwfiles);
+  else if (b.dataset.bwshow) {
+    bwDir = b.dataset.bwshow;
+    api("/api/bw?dir=" + encodeURIComponent(bwDir)).then(r => { bwRenderTable(r.rows || []); bwRenderLinks(bwDir, bwDir.replace(/\/[^/]+$/, "")); });
+  }
+});
 
 $("#stopBtn").onclick = async () => {
   const a = STATE.active; if (!a) return;
@@ -1677,6 +1910,7 @@ function showTab(t) {
   if (location.hash !== "#" + t) history.replaceState(null, "", "#" + t);
   window.dispatchEvent(new Event("resize"));   // charts drawn while hidden get their real width
   if (t === "experiments") loadHistory();
+  if (t === "rdma") { bwLoadHist(); bwLoadNics(); }
 }
 window.addEventListener("hashchange", () => showTab(location.hash.slice(1)));
 $("#status").style.cursor = "pointer"; $("#status").onclick = () => showTab("dashboard");

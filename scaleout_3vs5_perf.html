@@ -1,0 +1,534 @@
+<title>Migration Cost at Five Replicas</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+/* Layout: single reading column; measurement panels break out to the full measure. */
+/* Deliberately single-theme: white page in every viewer theme, so the figures
+   print and paste into a paper or slide unchanged. Every colour set explicitly. */
+:root{
+  /* Grayscale throughout: the figures reproduce identically in a mono print run,
+     and the two series stay separable by value (near-black vs mid grey) rather
+     than by hue, reinforced by line weight: the lighter series is drawn thicker
+     and underneath, so the pair stays separable even where the curves coincide.
+     Gridlines sit clearly lighter than either series. */
+  --bg:#ffffff; --panel:#f7f8f9; --ink:#15191c; --muted:#5d666d; --line:#dfe3e7;
+  --grid:#a3a9ae;   /* dotted chart gridlines — still lighter than both series */
+  --accent:#3a4248; --accent-soft:#eceef0; --three:#16191c; --five:#565d64; --good:#3a4248;
+  --f-sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-sans);line-height:1.6;margin:0}
+.wrap{max-width:58rem;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:2.4rem 3rem}
+h1{font-size:clamp(2rem,5vw,2.9rem);line-height:1.12;margin:0 0 .6rem;font-weight:700;letter-spacing:-.02em;text-wrap:balance}
+h2{font-size:1.3rem;margin:2.1rem 0 .6rem;font-weight:600;letter-spacing:-.01em;text-wrap:balance}
+h3{font-size:1.02rem;margin:1.5rem 0 .45rem;font-weight:600;letter-spacing:-.005em}
+p{margin:0 0 1rem;max-width:65ch}
+.lede{font-size:1.12rem;color:var(--muted);max-width:58ch;margin-bottom:2rem}
+.eyebrow{font-family:var(--f-mono);font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin:0 0 .8rem}
+code,.mono{font-family:var(--f-mono);font-size:.88em}
+.tbl{width:100%;border-collapse:collapse;font-size:.92rem}
+.tbl th{text-align:left;font-family:var(--f-mono);font-size:.7rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:500;padding:0 .9rem .55rem 0;border-bottom:1px solid var(--line)}
+.tbl td{padding:.58rem .9rem .58rem 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.tbl tr:last-child td{border-bottom:none}
+.tbl .d{color:var(--five);font-weight:600}
+.tbl .flat{color:var(--muted)}
+.scroll{overflow-x:auto}
+.n{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.grid{display:grid;gap:.8rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));margin:1.2rem 0}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:1rem 1.1rem;min-width:0}
+.stat .k{font-family:var(--f-mono);font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:.35rem}
+.stat .v{font-size:1.7rem;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.15}
+.stat .s{font-size:.82rem;color:var(--muted);margin-top:.2rem}
+figure{margin:1.1rem 0}
+figcaption{font-size:.84rem;color:var(--muted);margin-top:.5rem;max-width:62ch}
+svg{display:block;max-width:100%;height:auto}
+.col{max-width:21rem;margin-inline:auto}
+.col svg{width:100%}
+.key{display:flex;gap:1.2rem;flex-wrap:wrap;font-family:var(--f-mono);font-size:.76rem;color:var(--muted);margin-top:.6rem}
+.key i{display:inline-block;width:.7rem;height:.7rem;border-radius:2px;margin-right:.35rem;vertical-align:-1px}
+.note{font-family:var(--f-mono);font-size:.78rem;color:var(--muted);margin-top:.4rem}
+hr{border:0;border-top:1px solid var(--line);margin:3rem 0}
+.prov{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:1.1rem 1.2rem;font-size:.86rem;color:var(--muted)}
+.prov dl{display:grid;grid-template-columns:auto 1fr;gap:.35rem 1rem;margin:0}
+.prov dt{font-family:var(--f-mono);font-size:.72rem;letter-spacing:.08em;text-transform:uppercase}
+.prov dd{margin:0}
+</style>
+
+<div class="wrap">
+<p class="eyebrow">AqRaft · 3 → 6 scale-out · HEALTHY · 2026-11-12</p>
+<h1>What a five-replica shard group costs</h1>
+<p class="lede">Widening <code>sg4</code> from three replicas to five, measured on the same cluster and build. The migration pays almost all of it; steady-state serving barely notices.</p>
+
+<div class="grid">
+  <div class="stat"><div class="k">Migration</div><div class="v" style="color:var(--five)">+21.6%</div><div class="s">10.97 s vs 9.02 s</div></div>
+  <div class="stat"><div class="k">Throughput</div><div class="v" style="color:var(--five)">−2.5%</div><div class="s">240.4k vs 246.7k ops/s</div></div>
+  <div class="stat"><div class="k">Latency</div><div class="v" style="color:var(--five)">+2.6%</div><div class="s">3.21 vs 3.13 ms read</div></div>
+  <div class="stat"><div class="k">Correctness</div><div class="v" style="color:var(--good)">equal</div><div class="s">0 violations either way</div></div>
+</div>
+
+<h2>Migration window</h2>
+<figure>
+<svg viewBox="0 0 660 184" role="img" aria-label="Migration duration by shard-group width: three replicas 9.02 seconds, five replicas 10.97 seconds, 1.95 seconds longer.">
+  <text transform="rotate(-90 12 70)" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--ink)"><tspan x="12" y="70">number of replicas</tspan><tspan x="12" y="80">in the shard group</tspan></text>
+  <text x="44" y="53" font-family="IBM Plex Mono, monospace" font-size="11.5" fill="var(--ink)" text-anchor="end">3</text>
+  <text x="44" y="95" font-family="IBM Plex Mono, monospace" font-size="11.5" fill="var(--ink)" text-anchor="end">5</text>
+  <rect x="52" y="36" width="426.9" height="26" fill="var(--three)" opacity=".85"/>
+  <rect x="52" y="78" width="519.2" height="26" fill="var(--five)" opacity=".85"/>
+  <text x="484.9" y="54" font-family="IBM Plex Mono, monospace" font-size="12" font-weight="600" fill="var(--ink)">9.02 s</text>
+  <text x="577.2" y="96" font-family="IBM Plex Mono, monospace" font-size="12" font-weight="600" fill="var(--ink)">10.97 s</text>
+  <text x="482.9" y="118" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--five)">+1.95 s</text>
+  <line x1="52" y1="130" x2="620" y2="130" stroke="var(--muted)" stroke-width="1"/>
+  <line x1="52.0" y1="130" x2="52.0" y2="135" stroke="var(--muted)" stroke-width="1"/>
+  <text x="52.0" y="147" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ink)" text-anchor="middle">0</text>
+  <line x1="146.7" y1="130" x2="146.7" y2="135" stroke="var(--muted)" stroke-width="1"/>
+  <text x="146.7" y="147" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ink)" text-anchor="middle">2</text>
+  <line x1="241.3" y1="130" x2="241.3" y2="135" stroke="var(--muted)" stroke-width="1"/>
+  <text x="241.3" y="147" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ink)" text-anchor="middle">4</text>
+  <line x1="336.0" y1="130" x2="336.0" y2="135" stroke="var(--muted)" stroke-width="1"/>
+  <text x="336.0" y="147" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ink)" text-anchor="middle">6</text>
+  <line x1="430.7" y1="130" x2="430.7" y2="135" stroke="var(--muted)" stroke-width="1"/>
+  <text x="430.7" y="147" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ink)" text-anchor="middle">8</text>
+  <line x1="525.3" y1="130" x2="525.3" y2="135" stroke="var(--muted)" stroke-width="1"/>
+  <text x="525.3" y="147" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ink)" text-anchor="middle">10</text>
+  <line x1="620.0" y1="130" x2="620.0" y2="135" stroke="var(--muted)" stroke-width="1"/>
+  <text x="620.0" y="147" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ink)" text-anchor="middle">12</text>
+  <line x1="99.3" y1="130" x2="99.3" y2="133" stroke="var(--muted)" stroke-width=".8"/>
+  <line x1="194.0" y1="130" x2="194.0" y2="133" stroke="var(--muted)" stroke-width=".8"/>
+  <line x1="288.7" y1="130" x2="288.7" y2="133" stroke="var(--muted)" stroke-width=".8"/>
+  <line x1="383.3" y1="130" x2="383.3" y2="133" stroke="var(--muted)" stroke-width=".8"/>
+  <line x1="478.0" y1="130" x2="478.0" y2="133" stroke="var(--muted)" stroke-width=".8"/>
+  <line x1="572.7" y1="130" x2="572.7" y2="133" stroke="var(--muted)" stroke-width=".8"/>
+  <text x="336" y="170" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="var(--ink)" text-anchor="middle">migration duration (s)</text>
+</svg>
+<figcaption>First <code>TXN_START</code> to last <code>TXN_DONE</code>, whole migration, all three donor/recipient pairs. Five replicas take 1.95 s longer, noted under the bar.</figcaption>
+</figure>
+
+<p class="note">per run — 3 replicas: 9.00 / 9.03 / 9.03 · 5 replicas: 10.93 / 10.99 / 10.94 / 11.01</p>
+<p>The spread is under 0.1 s on either side, so the difference is not noise.</p>
+
+<h2>Where the time goes</h2>
+<p>Entirely in the chain walk. Each batch's 1.4 GB must reach a majority before <code>MGN_RECP_DURABLE</code>, and five replicas make that four hops instead of two.</p>
+
+<figure>
+<svg viewBox="0 0 660 200" role="img" aria-label="Per-batch handover: 0.68 seconds at three replicas, 1.23 seconds at five">
+  <g font-family="IBM Plex Mono, monospace" font-size="11.5" fill="var(--ink)">
+    <text x="0" y="40">3 replicas</text>
+    <text x="0" y="128">5 replicas</text>
+  </g>
+  <g font-family="IBM Plex Mono, monospace" font-size="10.5" fill="var(--muted)">
+    <text x="100" y="22">redis3</text><text x="196" y="22">redis4</text><text x="292" y="22">redis5</text>
+    <text x="100" y="110">redis3</text><text x="196" y="110">redis4</text><text x="292" y="110">redis5</text><text x="388" y="110">redis0</text><text x="484" y="110">redis1</text>
+  </g>
+  <g>
+    <circle cx="118" cy="40" r="9" fill="var(--three)"/><circle cx="214" cy="40" r="9" fill="var(--three)" opacity=".6"/><circle cx="310" cy="40" r="9" fill="var(--three)" opacity=".6"/>
+    <line x1="127" y1="40" x2="205" y2="40" stroke="var(--three)" stroke-width="2"/>
+    <line x1="223" y1="40" x2="301" y2="40" stroke="var(--three)" stroke-width="2"/>
+    <circle cx="118" cy="128" r="9" fill="var(--five)"/><circle cx="214" cy="128" r="9" fill="var(--five)" opacity=".6"/><circle cx="310" cy="128" r="9" fill="var(--five)" opacity=".6"/><circle cx="406" cy="128" r="9" fill="var(--five)" opacity=".6"/><circle cx="502" cy="128" r="9" fill="var(--five)" opacity=".6"/>
+    <line x1="127" y1="128" x2="205" y2="128" stroke="var(--five)" stroke-width="2"/>
+    <line x1="223" y1="128" x2="301" y2="128" stroke="var(--five)" stroke-width="2"/>
+    <line x1="319" y1="128" x2="397" y2="128" stroke="var(--five)" stroke-width="2"/>
+    <line x1="415" y1="128" x2="493" y2="128" stroke="var(--five)" stroke-width="2"/>
+  </g>
+  <g font-family="IBM Plex Mono, monospace" font-size="12" font-weight="600">
+    <text x="560" y="45" fill="var(--three)">0.68 s</text>
+    <text x="560" y="133" fill="var(--five)">1.23 s</text>
+  </g>
+  <g font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--muted)">
+    <text x="560" y="60">per batch</text>
+    <text x="560" y="148">per batch · 1.8×</text>
+  </g>
+  <g font-family="IBM Plex Mono, monospace" font-size="10.5" fill="var(--muted)">
+    <text x="0" y="178">4 batches × +0.55 s = +2.2 s on sg4, which is the whole migration difference (sg5 and sg6 run concurrently, unchanged)</text>
+  </g>
+</svg>
+<figcaption>Measured as the gap between consecutive <code>MGN_RECP_DURABLE</code> entries on sg4's leader, within the same run.</figcaption>
+</figure>
+
+<p>A within-run control confirms it: <code>sg5</code> and <code>sg6</code> stayed three wide in the same runs and held 0.70 s and 0.75 s per batch.</p>
+
+<h2>Throughput and latency over time</h2>
+<p>Both panels share one time axis, so the two curves can be read against each other. The scale-out raises throughput and lowers latency; the question is when that arrives.</p>
+<figure class="col">
+<svg viewBox="0 0 240 219" role="img" aria-label="Aggregate YCSB throughput and latency against run time: throughput climbs from about 157 to about 290 kops per second after the migration at 20 seconds; read and write latency fall from about 5.1 to about 2.8 milliseconds; five replicas about three seconds later">
+  <line x1="68.0" y1="8" x2="81.0" y2="8" stroke="var(--three)" stroke-width="1.6"/>
+  <rect x="72.85" y="6.35" width="3.3" height="3.3" fill="var(--three)"/>
+  <text x="84.0" y="10.6" font-family="IBM Plex Mono, monospace" font-size="7.5" fill="var(--ink)">3 replicas</text>
+  <line x1="137.0" y1="8" x2="150.0" y2="8" stroke="var(--five)" stroke-width="1.6"/>
+  <rect x="141.75" y="6.25" width="3.5" height="3.5" fill="var(--bg)" stroke="var(--five)" stroke-width="0.9"/>
+  <text x="153.0" y="10.6" font-family="IBM Plex Mono, monospace" font-size="7.5" fill="var(--ink)">5 replicas</text>
+  <line x1="44.8" y1="20" x2="57.8" y2="20" stroke="var(--muted)" stroke-width="1.6" stroke-dasharray="5 3"/>
+  <rect x="49.65" y="18.35" width="3.3" height="3.3" fill="var(--muted)"/>
+  <text x="60.8" y="22.6" font-family="IBM Plex Mono, monospace" font-size="7.5" fill="var(--ink)">read</text>
+  <line x1="88.8" y1="20" x2="101.8" y2="20" stroke="var(--muted)" stroke-width="1.6" stroke-dasharray="3 5" stroke-dashoffset="3"/>
+  <circle cx="95.3" cy="20" r="1.9" fill="var(--muted)"/>
+  <text x="104.8" y="22.6" font-family="IBM Plex Mono, monospace" font-size="7.5" fill="var(--ink)">write</text>
+  <rect x="140.2" y="16.5" width="10" height="7" fill="var(--five)" opacity=".30"/>
+  <text x="153.2" y="22.6" font-family="IBM Plex Mono, monospace" font-size="7.5" fill="var(--ink)">migration window</text>
+  <rect x="116.4" y="40" width="41.8" height="66" fill="var(--five)" opacity=".12"/>
+  <rect x="116.4" y="40" width="34.2" height="66" fill="var(--three)" opacity=".12"/>
+  <line x1="40" y1="85.7" x2="230" y2="85.7" stroke="var(--grid)" stroke-dasharray="0.7 2.6" stroke-linecap="round" stroke-width=".9"/>
+  <text x="37.0" y="88.3" font-family="IBM Plex Mono, monospace" font-size="7.5" fill="var(--ink)" text-anchor="end">100</text>
+  <line x1="40" y1="65.4" x2="230" y2="65.4" stroke="var(--grid)" stroke-dasharray="0.7 2.6" stroke-linecap="round" stroke-width=".9"/>
+  <text x="37.0" y="68.0" font-family="IBM Plex Mono, monospace" font-size="7.5" fill="var(--ink)" text-anchor="end">200</text>
+  <line x1="40" y1="45.1" x2="230" y2="45.1" stroke="var(--grid)" stroke-dasharray="0.7 2.6" stroke-linecap="round" stroke-width=".9"/>
+  <text x="37.0" y="47.7" font-family="IBM Plex Mono, monospace" font-size="7.5" fill="var(--ink)" text-anchor="end">300</text>
+  <text transform="rotate(-90 9 73.0)" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="7.5" fill="var(--ink)"><tspan x="9" y="73.0">YCSB th/put</tspan><tspan x="9" y="81.2">(kops/s)</tspan></text>
+  <polyline fill="none" stroke="var(--five)" stroke-width="1.6" points="51.4,77.0 55.2,74.7 59.0,74.5 62.8,74.9 66.6,74.9 70.4,74.7 74.2,74.7 78.0,74.5 81.8,74.7 85.6,74.5 89.4,74.7 93.2,74.5 97.0,74.3 100.8,74.5 104.6,74.5 108.4,74.5 112.2,74.3 116.0,74.3 119.8,73.9 123.6,73.7 127.4,73.3 131.2,73.1 135.0,73.1 138.8,72.5 142.6,71.7 146.4,71.1 150.2,66.8 154.0,60.5 157.8,51.8 161.6,47.7 165.4,48.3 169.2,47.7 173.0,48.9 176.8,47.9 180.6,48.5 184.4,47.5 188.2,48.7 192.0,49.5 195.8,47.1 199.6,47.3 203.4,50.8 207.2,47.1 211.0,47.9 214.8,48.7 218.6,47.9 222.4,50.6 226.2,49.7 230.0,47.3"/>
+  <rect x="72.45" y="72.95" width="3.5" height="3.5" fill="var(--bg)" stroke="var(--five)" stroke-width="0.9"/>
+  <rect x="102.85" y="72.75" width="3.5" height="3.5" fill="var(--bg)" stroke="var(--five)" stroke-width="0.9"/>
+  <rect x="133.25" y="71.35" width="3.5" height="3.5" fill="var(--bg)" stroke="var(--five)" stroke-width="0.9"/>
+  <rect x="163.65" y="46.55" width="3.5" height="3.5" fill="var(--bg)" stroke="var(--five)" stroke-width="0.9"/>
+  <rect x="194.05" y="45.35" width="3.5" height="3.5" fill="var(--bg)" stroke="var(--five)" stroke-width="0.9"/>
+  <rect x="224.45" y="47.95" width="3.5" height="3.5" fill="var(--bg)" stroke="var(--five)" stroke-width="0.9"/>
+  <polyline fill="none" stroke="var(--three)" stroke-width="1.6" points="51.4,76.4 55.2,73.9 59.0,74.1 62.8,74.1 66.6,74.1 70.4,73.9 74.2,73.9 78.0,74.1 81.8,74.3 85.6,74.1 89.4,73.9 93.2,74.1 97.0,74.3 100.8,74.1 104.6,74.1 108.4,74.1 112.2,74.1 116.0,74.1 119.8,73.9 123.6,73.9 127.4,73.1 131.2,71.9 135.0,70.9 138.8,70.3 142.6,67.4 146.4,60.3 150.2,51.8 154.0,47.9 157.8,47.1 161.6,46.7 165.4,46.5 169.2,46.9 173.0,46.7 176.8,47.1 180.6,50.2 184.4,45.9 188.2,46.7 192.0,49.1 195.8,46.9 199.6,47.1 203.4,48.1 207.2,49.1 211.0,47.3 214.8,45.7 218.6,47.5 222.4,45.3 226.2,48.3 230.0,46.3"/>
+  <rect x="57.35" y="72.45" width="3.3" height="3.3" fill="var(--three)"/>
+  <rect x="87.75" y="72.25" width="3.3" height="3.3" fill="var(--three)"/>
+  <rect x="118.15" y="72.25" width="3.3" height="3.3" fill="var(--three)"/>
+  <rect x="148.55" y="50.15" width="3.3" height="3.3" fill="var(--three)"/>
+  <rect x="178.95" y="48.55" width="3.3" height="3.3" fill="var(--three)"/>
+  <rect x="209.35" y="45.65" width="3.3" height="3.3" fill="var(--three)"/>
+  <line x1="40" y1="106" x2="230" y2="106" stroke="var(--muted)" stroke-width="1" stroke-linecap="round"/>
+  <rect x="116.4" y="128" width="41.8" height="66" fill="var(--five)" opacity=".12"/>
+  <rect x="116.4" y="128" width="34.2" height="66" fill="var(--three)" opacity=".12"/>
+  <line x1="40" y1="172.0" x2="230" y2="172.0" stroke="var(--grid)" stroke-dasharray="0.7 2.6" stroke-linecap="round" stroke-width=".9"/>
+  <text x="37.0" y="174.6" font-family="IBM Plex Mono, monospace" font-size="7.5" fill="var(--ink)" text-anchor="end">2</text>
+  <line x1="40" y1="150.0" x2="230" y2="150.0" stroke="var(--grid)" stroke-dasharray="0.7 2.6" stroke-linecap="round" stroke-width=".9"/>
+  <text x="37.0" y="152.6" font-family="IBM Plex Mono, monospace" font-size="7.5" fill="var(--ink)" text-anchor="end">4</text>
+  <line x1="40" y1="128.0" x2="230" y2="128.0" stroke="var(--grid)" stroke-dasharray="0.7 2.6" stroke-linecap="round" stroke-width=".9"/>
+  <text x="37.0" y="130.6" font-family="IBM Plex Mono, monospace" font-size="7.5" fill="var(--ink)" text-anchor="end">6</text>
+  <text transform="rotate(-90 9 161.0)" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="7.5" fill="var(--ink)"><tspan x="9" y="161.0">Latency</tspan><tspan x="9" y="169.2">(ms)</tspan></text>
+  <polyline fill="none" stroke="var(--five)" stroke-width="1.6" stroke-dasharray="3 5" stroke-dashoffset="3" points="51.4,134.9 55.2,136.1 59.0,136.1 62.8,135.8 66.6,135.8 70.4,136.2 74.2,136.2 78.0,136.6 81.8,136.0 85.6,136.5 89.4,136.2 93.2,136.4 97.0,136.7 100.8,136.4 104.6,136.4 108.4,136.6 112.2,136.7 116.0,136.7 119.8,137.8 123.6,138.2 127.4,138.8 131.2,139.0 135.0,139.0 138.8,140.3 142.6,141.3 146.4,142.3 150.2,149.0 154.0,155.2 157.8,161.1 161.6,163.0 165.4,162.6 169.2,163.0 173.0,162.3 176.8,162.8 180.6,162.5 184.4,163.0 188.2,162.3 192.0,161.9 195.8,163.2 199.6,163.1 203.4,161.2 207.2,163.2 211.0,162.9 214.8,162.3 218.6,162.9 222.4,161.2 226.2,161.7 230.0,163.1"/>
+  <circle cx="78.00" cy="136.60" r="2.0" fill="var(--bg)" stroke="var(--five)" stroke-width="0.9"/>
+  <circle cx="108.40" cy="136.60" r="2.0" fill="var(--bg)" stroke="var(--five)" stroke-width="0.9"/>
+  <circle cx="138.80" cy="140.30" r="2.0" fill="var(--bg)" stroke="var(--five)" stroke-width="0.9"/>
+  <circle cx="169.20" cy="163.00" r="2.0" fill="var(--bg)" stroke="var(--five)" stroke-width="0.9"/>
+  <circle cx="199.60" cy="163.10" r="2.0" fill="var(--bg)" stroke="var(--five)" stroke-width="0.9"/>
+  <circle cx="230.00" cy="163.10" r="2.0" fill="var(--bg)" stroke="var(--five)" stroke-width="0.9"/>
+  <polyline fill="none" stroke="var(--five)" stroke-width="1.6" stroke-dasharray="5 3" points="51.4,136.8 55.2,137.7 59.0,137.8 62.8,137.2 66.6,137.5 70.4,137.9 74.2,137.8 78.0,138.1 81.8,137.7 85.6,137.9 89.4,137.8 93.2,137.9 97.0,138.3 100.8,137.8 104.6,137.8 108.4,138.2 112.2,138.2 116.0,138.2 119.8,138.8 123.6,139.3 127.4,140.1 131.2,140.3 135.0,140.4 138.8,141.3 142.6,142.4 146.4,143.3 150.2,147.7 154.0,154.1 157.8,161.0 161.6,163.8 165.4,163.4 169.2,163.8 173.0,163.1 176.8,163.6 180.6,163.3 184.4,163.8 188.2,163.2 192.0,162.8 195.8,164.1 199.6,164.0 203.4,162.1 207.2,164.0 211.0,163.8 214.8,163.2 218.6,163.6 222.4,162.2 226.2,162.5 230.0,164.0"/>
+  <rect x="61.05" y="135.45" width="3.5" height="3.5" fill="var(--bg)" stroke="var(--five)" stroke-width="0.9"/>
+  <rect x="91.45" y="136.15" width="3.5" height="3.5" fill="var(--bg)" stroke="var(--five)" stroke-width="0.9"/>
+  <rect x="121.85" y="137.55" width="3.5" height="3.5" fill="var(--bg)" stroke="var(--five)" stroke-width="0.9"/>
+  <rect x="152.25" y="152.35" width="3.5" height="3.5" fill="var(--bg)" stroke="var(--five)" stroke-width="0.9"/>
+  <rect x="182.65" y="162.05" width="3.5" height="3.5" fill="var(--bg)" stroke="var(--five)" stroke-width="0.9"/>
+  <rect x="213.05" y="161.45" width="3.5" height="3.5" fill="var(--bg)" stroke="var(--five)" stroke-width="0.9"/>
+  <polyline fill="none" stroke="var(--three)" stroke-width="1.6" stroke-dasharray="3 5" stroke-dashoffset="3" points="51.4,138.4 55.2,137.7 59.0,137.1 62.8,137.2 66.6,137.1 70.4,137.6 74.2,137.6 78.0,137.2 81.8,136.9 85.6,137.2 89.4,137.5 93.2,137.1 97.0,136.7 100.8,137.0 104.6,137.2 108.4,137.2 112.2,137.2 116.0,137.2 119.8,137.9 123.6,137.6 127.4,139.0 131.2,141.5 135.0,143.0 138.8,143.5 142.6,148.5 146.4,154.9 150.2,161.2 154.0,162.9 157.8,163.4 161.6,163.3 165.4,163.5 169.2,163.3 173.0,163.4 176.8,163.3 180.6,161.0 184.4,163.9 188.2,163.5 192.0,162.1 195.8,163.4 199.6,163.2 203.4,162.8 207.2,161.9 211.0,163.1 214.8,164.0 218.6,163.0 222.4,164.2 226.2,162.5 230.0,163.6"/>
+  <circle cx="70.40" cy="137.60" r="1.9" fill="var(--three)"/>
+  <circle cx="100.80" cy="137.00" r="1.9" fill="var(--three)"/>
+  <circle cx="131.20" cy="141.50" r="1.9" fill="var(--three)"/>
+  <circle cx="161.60" cy="163.30" r="1.9" fill="var(--three)"/>
+  <circle cx="192.00" cy="162.10" r="1.9" fill="var(--three)"/>
+  <circle cx="222.40" cy="164.20" r="1.9" fill="var(--three)"/>
+  <polyline fill="none" stroke="var(--three)" stroke-width="1.6" stroke-dasharray="5 3" points="51.4,140.4 55.2,139.2 59.0,138.8 62.8,138.8 66.6,138.6 70.4,139.1 74.2,139.0 78.0,138.8 81.8,138.4 85.6,138.8 89.4,139.0 93.2,138.4 97.0,138.3 100.8,138.6 104.6,138.8 108.4,138.9 112.2,138.8 116.0,138.7 119.8,139.0 123.6,138.8 127.4,140.4 131.2,142.1 135.0,143.7 138.8,144.4 142.6,147.0 146.4,154.6 150.2,160.9 154.0,163.5 157.8,164.2 161.6,164.2 165.4,164.5 169.2,164.2 173.0,164.3 176.8,164.2 180.6,162.0 184.4,164.6 188.2,164.3 192.0,163.0 195.8,164.3 199.6,164.0 203.4,163.5 207.2,162.9 211.0,163.9 214.8,164.8 218.6,163.8 222.4,165.1 226.2,163.4 230.0,164.5"/>
+  <rect x="53.55" y="137.55" width="3.3" height="3.3" fill="var(--three)"/>
+  <rect x="83.95" y="137.15" width="3.3" height="3.3" fill="var(--three)"/>
+  <rect x="114.35" y="137.05" width="3.3" height="3.3" fill="var(--three)"/>
+  <rect x="144.75" y="152.95" width="3.3" height="3.3" fill="var(--three)"/>
+  <rect x="175.15" y="162.55" width="3.3" height="3.3" fill="var(--three)"/>
+  <rect x="205.55" y="161.25" width="3.3" height="3.3" fill="var(--three)"/>
+  <line x1="40" y1="194" x2="230" y2="194" stroke="var(--muted)" stroke-width="1" stroke-linecap="round"/>
+  <line x1="40.0" y1="194" x2="40.0" y2="197" stroke="var(--muted)" stroke-width="1"/>
+  <text x="40.0" y="202.5" font-family="IBM Plex Mono, monospace" font-size="7.5" fill="var(--ink)" text-anchor="middle">0</text>
+  <line x1="78.0" y1="194" x2="78.0" y2="197" stroke="var(--muted)" stroke-width="1"/>
+  <text x="78.0" y="202.5" font-family="IBM Plex Mono, monospace" font-size="7.5" fill="var(--ink)" text-anchor="middle">10</text>
+  <line x1="116.0" y1="194" x2="116.0" y2="197" stroke="var(--muted)" stroke-width="1"/>
+  <text x="116.0" y="202.5" font-family="IBM Plex Mono, monospace" font-size="7.5" fill="var(--ink)" text-anchor="middle">20</text>
+  <line x1="154.0" y1="194" x2="154.0" y2="197" stroke="var(--muted)" stroke-width="1"/>
+  <text x="154.0" y="202.5" font-family="IBM Plex Mono, monospace" font-size="7.5" fill="var(--ink)" text-anchor="middle">30</text>
+  <line x1="192.0" y1="194" x2="192.0" y2="197" stroke="var(--muted)" stroke-width="1"/>
+  <text x="192.0" y="202.5" font-family="IBM Plex Mono, monospace" font-size="7.5" fill="var(--ink)" text-anchor="middle">40</text>
+  <line x1="230.0" y1="194" x2="230.0" y2="197" stroke="var(--muted)" stroke-width="1"/>
+  <text x="230.0" y="202.5" font-family="IBM Plex Mono, monospace" font-size="7.5" fill="var(--ink)" text-anchor="middle">50</text>
+  <text x="135.0" y="213" font-family="IBM Plex Mono, monospace" font-size="7.5" fill="var(--ink)" text-anchor="middle">time (s)</text>
+
+</svg>
+<figcaption>Drawn at 3.3 in — one column of a two-column paper — with 7.5 pt labels. The axis is YCSB run time; the migration begins at 20.1 s in both topologies, marked by the shaded band. Lines start at 3 s, once the client has reached steady state. The run continues to 90 s at the level shown. Aggregate throughput over both YCSB clients climbs from ~157 to ~290 kops/s as three shard groups become six; latency falls from ~5.1 to ~2.8 ms over the same interval. All strokes are the same weight. Topology is carried by tone and marker fill — three replicas darker with solid markers, five replicas lighter with hollow ones. In the lower panel read and write are carried by dash, and the two patterns interlock: write’s dashes fall exactly in read’s gaps, so neither line can cover the other where they overlap. They run within 0.1 ms of each other, about half a stroke width at this scale, so the alternating dashes are what two coincident curves honestly look like; square markers mark read, round ones write. Writes run ~0.1 ms above reads throughout. Neither topology dips or spikes during the migration — five replicas reach the new level about three seconds later.</figcaption>
+</figure>
+
+<div class="scroll"><table class="tbl">
+<tr><th>milestone</th><th>3 replicas</th><th>5 replicas</th><th>delta</th></tr>
+<tr><td>Before migration</td><td class="n">~157 kops/s · 5.0 ms</td><td class="n">~155 kops/s · 5.1 ms</td><td class="n flat">—</td></tr>
+<tr><td>Climb / fall begins</td><td class="n">t + 4 s</td><td class="n">t + 7 s</td><td class="n d">+3 s</td></tr>
+<tr><td>Passes 250 kops/s · under 4 ms</td><td class="n">t + 9 s</td><td class="n">t + 12 s</td><td class="n d">+3 s</td></tr>
+<tr><td>Settles</td><td class="n">~290 kops/s · 2.7 ms</td><td class="n">~285 kops/s · 2.8 ms</td><td class="n flat">−1.4%</td></tr>
+</table></div>
+<p>The cost of the wider group is not lost throughput or added latency — both settle at the same level. It is that the gain arrives about three seconds later, the same lag the migration window measures.</p>
+
+<h2>Before, during and after migration</h2>
+<p>The whole-run bars below average three different regimes together. Split at the migration boundaries, the cost sits entirely in the first two:</p>
+<figure>
+<svg viewBox="0 0 660 390" role="img" aria-label="Throughput and read latency split into before, during and after migration. Throughput before migration 157,329 versus 147,898 operations per second; during 186,056 versus 175,733; after 297,078 versus 297,949. Read latency before 5.01 versus 5.33 milliseconds; during 4.40 versus 4.67; after 2.65 versus 2.65.">
+  <rect x="402" y="4" width="11" height="11" fill="var(--three)" opacity=".85"/>
+  <text x="418" y="13.5" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="var(--ink)">3 replicas</text>
+  <rect x="500" y="4" width="11" height="11" fill="var(--five)" opacity=".85"/>
+  <text x="516" y="13.5" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="var(--ink)">5 replicas</text>
+  <text x="0" y="14" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="var(--ink)">aggregate YCSB th/put — ops/s, both clients</text>
+  <text x="0" y="48" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="var(--ink)">before, 8–18 s</text>
+  <rect x="150" y="32" width="221.3" height="16" fill="var(--three)" opacity=".85"/>
+  <text x="377.3" y="44" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="600" fill="var(--ink)">157,329</text>
+  <rect x="150" y="51" width="208.0" height="16" fill="var(--five)" opacity=".85"/>
+  <text x="364.0" y="63" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="600" fill="var(--ink)">147,898</text>
+  <text x="0" y="98" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="var(--ink)">during migration</text>
+  <rect x="150" y="82" width="261.7" height="16" fill="var(--three)" opacity=".85"/>
+  <text x="417.7" y="94" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="600" fill="var(--ink)">186,056</text>
+  <rect x="150" y="101" width="247.2" height="16" fill="var(--five)" opacity=".85"/>
+  <text x="403.2" y="113" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="600" fill="var(--ink)">175,733</text>
+  <text x="0" y="148" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="var(--ink)">after, to 88 s</text>
+  <rect x="150" y="132" width="417.8" height="16" fill="var(--three)" opacity=".85"/>
+  <text x="573.8" y="144" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="600" fill="var(--ink)">297,078</text>
+  <rect x="150" y="151" width="419.1" height="16" fill="var(--five)" opacity=".85"/>
+  <text x="575.1" y="163" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="600" fill="var(--ink)">297,949</text>
+  <line x1="150" y1="170" x2="586" y2="170" stroke="var(--muted)" stroke-width="1"/>
+  <line x1="150.0" y1="170" x2="150.0" y2="174" stroke="var(--muted)" stroke-width="1"/>
+  <text x="150.0" y="185" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--ink)" text-anchor="middle">0</text>
+  <line x1="290.6" y1="170" x2="290.6" y2="174" stroke="var(--muted)" stroke-width="1"/>
+  <text x="290.6" y="185" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--ink)" text-anchor="middle">100k</text>
+  <line x1="431.3" y1="170" x2="431.3" y2="174" stroke="var(--muted)" stroke-width="1"/>
+  <text x="431.3" y="185" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--ink)" text-anchor="middle">200k</text>
+  <line x1="571.9" y1="170" x2="571.9" y2="174" stroke="var(--muted)" stroke-width="1"/>
+  <text x="571.9" y="185" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--ink)" text-anchor="middle">300k</text>
+  <text x="0" y="212" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="var(--ink)">mean read latency — ms</text>
+  <text x="0" y="246" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="var(--ink)">before, 8–18 s</text>
+  <rect x="150" y="230" width="364.1" height="16" fill="var(--three)" opacity=".85"/>
+  <text x="520.1" y="242" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="600" fill="var(--ink)">5.01</text>
+  <rect x="150" y="249" width="387.3" height="16" fill="var(--five)" opacity=".85"/>
+  <text x="543.3" y="261" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="600" fill="var(--ink)">5.33</text>
+  <text x="0" y="296" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="var(--ink)">during migration</text>
+  <rect x="150" y="280" width="319.7" height="16" fill="var(--three)" opacity=".85"/>
+  <text x="475.7" y="292" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="600" fill="var(--ink)">4.40</text>
+  <rect x="150" y="299" width="339.4" height="16" fill="var(--five)" opacity=".85"/>
+  <text x="495.4" y="311" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="600" fill="var(--ink)">4.67</text>
+  <text x="0" y="346" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="var(--ink)">after, to 88 s</text>
+  <rect x="150" y="330" width="192.6" height="16" fill="var(--three)" opacity=".85"/>
+  <text x="348.6" y="342" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="600" fill="var(--ink)">2.65</text>
+  <rect x="150" y="349" width="192.6" height="16" fill="var(--five)" opacity=".85"/>
+  <text x="348.6" y="361" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="600" fill="var(--ink)">2.65</text>
+  <line x1="150" y1="368" x2="586" y2="368" stroke="var(--muted)" stroke-width="1"/>
+  <line x1="150.0" y1="368" x2="150.0" y2="372" stroke="var(--muted)" stroke-width="1"/>
+  <text x="150.0" y="383" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--ink)" text-anchor="middle">0</text>
+  <line x1="295.3" y1="368" x2="295.3" y2="372" stroke="var(--muted)" stroke-width="1"/>
+  <text x="295.3" y="383" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--ink)" text-anchor="middle">2</text>
+  <line x1="440.7" y1="368" x2="440.7" y2="372" stroke="var(--muted)" stroke-width="1"/>
+  <text x="440.7" y="383" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--ink)" text-anchor="middle">4</text>
+  <line x1="586.0" y1="368" x2="586.0" y2="372" stroke="var(--muted)" stroke-width="1"/>
+  <text x="586.0" y="383" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--ink)" text-anchor="middle">6</text>
+</svg>
+<figcaption>Computed from the per-interval YCSB samples of the same two runs, summed over both clients; the first 8 s of client ramp-up are excluded. Migration runs 18.2&#8201;&#8594;&#8201;27.4 s with three replicas and 18.3&#8201;&#8594;&#8201;29.4 s with five. Write latency tracks read latency within 0.15 ms in every phase and is left out to keep the panel readable.</figcaption>
+</figure>
+<p><b>After the migration the two topologies are the same.</b> 297,078 against 297,949 ops/s is a 0.3% difference in favour of five replicas, which is noise; mean read latency is 2.65 ms in both, to the sample. The scale-out roughly doubles throughput &mdash; ~157&#8201;&#8594;&#8201;~297 kops/s as three shard groups become six &mdash; and five replicas reach the same ceiling, about two seconds later.</p>
+<p>So the &minus;2.5% whole-run figure is not a steady-state penalty. It is earned before and during the migration and then diluted by 60 s of identical post-migration serving.</p>
+
+<h3>Why nothing shows after the migration</h3>
+<p>Only sg4 is five wide, and it owns 2,730 of 16,384 slots &mdash; one sixth of the keyspace. Only writes pay for the wider quorum, so at most a twelfth of all operations can be affected at all. Even a 10% penalty on those would move the aggregate by under 1%, against a per-sample spread of &plusmn;7,900 to &plusmn;12,500 ops/s on a 298,000 ops/s mean. <b>The absence of a post-migration difference is the expected result, not a surprising one</b> &mdash; this experiment could not resolve a quorum cost of that size even if one existed. Nothing is saturated either: the busiest host in either run sits at 25% of 20 cores, so throughput here is set by closed-loop latency across 800 client threads, not by capacity.</p>
+
+<h3>The pre-migration gap is not a replica-count effect</h3>
+<p>Before the migration only the donors sg1&#8211;sg3 serve, and they are three wide in <i>both</i> topologies, so there is no mechanism by which the replica count could act. The <span class="mono">mpstat</span> traces confirm it. Donor hosts redis0 and redis1 sit at 12.7% and 12.1% CPU in both runs &mdash; identical to the decimal &mdash; and sg4's leader redis3 is idle at 0.2&#8211;0.3%. The two extra sg4 members cost the donors nothing measurable before the migration starts.</p>
+<p>The 9,400 ops/s gap is stable within each run, about five times the per-sample spread, so it is not sampling noise. But it separates two single runs that are architecturally identical in that phase, so it is a difference between the runs rather than a property of the topology.</p><p><b>There is a concrete candidate, and it is in the harness.</b> <span class="mono">ycsb_preconnect</span> is hardcoded in <span class="mono">env.sh</span> to nine endpoints on ports 8000/8001/8002 of redis3&#8211;redis5. Under <span class="mono">topology_5replica.yml</span> sg4 moves to port <b>8003</b>, so three of those nine targets do not exist and the five-replica client warms connections against dead sockets for the whole run, while the three-replica client’s list is correct for its own topology. The two arms therefore differ in two things, not one. A matrix that re-runs the five-replica arm with a corrected list, and doubles the client threads, is running now; until it lands, treat the pre-migration gap as unattributed.</p>
+
+<h2>Where the CPU went</h2>
+<p>This is the evidence for the claims above, and the measurement that killed the co-location explanation:</p><p class="note"><b>Corrected 2026-11-13.</b> An earlier version of this figure reported the three-replica client CPU as 8.0% and 6.5% before the migration and 12.9% and 11.9% after, and concluded from that that the clients were the asymmetry. Those numbers were wrong. <span class="mono">mpstat</span> files are appended to run after run &mdash; the three-replica client file held 34 date headers spanning three days &mdash; and the script that read them matched on time of day while ignoring the date, so it averaged unrelated runs together. The five-replica file happened to hold a single run, so only one arm was corrupted. The figure now carries date-aware numbers and the conclusion is reversed.</p>
+<figure>
+<svg viewBox="0 0 660 330" role="img" aria-label="Host CPU utilisation by phase. Donor hosts redis0 to redis2 are identical in both topologies before the migration, near 12 percent. The load generators are comparable in both, 15.8 and 13.8 percent before and about 25 percent after. No host exceeds 26 percent of 20 cores.">
+  <line x1="88" y1="16" x2="104" y2="16" stroke="var(--three)" stroke-width="1.6"/><rect x="93.4" y="13.4" width="3.3" height="3.3" fill="var(--three)"/><text x="109" y="19.5" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="var(--ink)">3 replicas</text>
+  <line x1="186" y1="16" x2="202" y2="16" stroke="var(--five)" stroke-width="1.6"/><rect x="191.3" y="13.3" width="3.5" height="3.5" fill="var(--bg)" stroke="var(--five)" stroke-width="0.9"/><text x="207" y="19.5" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="var(--ink)">5 replicas</text>
+  <text x="300" y="19.5" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--muted)">CPU busy, % of 20 cores — nothing here is saturated</text>
+  <text x="88" y="38" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="var(--ink)">before migration</text>
+  <line x1="88.0" y1="44" x2="88.0" y2="288" stroke="var(--grid)" stroke-dasharray="0.7 2.6" stroke-linecap="round" stroke-width=".9"/>
+  <text x="88.0" y="303" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--ink)" text-anchor="middle">0</text>
+  <line x1="141.3" y1="44" x2="141.3" y2="288" stroke="var(--grid)" stroke-dasharray="0.7 2.6" stroke-linecap="round" stroke-width=".9"/>
+  <text x="141.3" y="303" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--ink)" text-anchor="middle">10</text>
+  <line x1="194.7" y1="44" x2="194.7" y2="288" stroke="var(--grid)" stroke-dasharray="0.7 2.6" stroke-linecap="round" stroke-width=".9"/>
+  <text x="194.7" y="303" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--ink)" text-anchor="middle">20</text>
+  <line x1="248.0" y1="44" x2="248.0" y2="288" stroke="var(--grid)" stroke-dasharray="0.7 2.6" stroke-linecap="round" stroke-width=".9"/>
+  <text x="248.0" y="303" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--ink)" text-anchor="middle">30</text>
+  <line x1="88" y1="288" x2="248" y2="288" stroke="var(--muted)" stroke-width="1"/>
+  <rect x="88" y="52" width="67.7" height="11" fill="var(--three)" opacity=".85"/>
+  <rect x="88" y="65" width="67.7" height="11" fill="var(--five)" opacity=".85"/>
+  <rect x="88" y="82" width="64.5" height="11" fill="var(--three)" opacity=".85"/>
+  <rect x="88" y="95" width="64.5" height="11" fill="var(--five)" opacity=".85"/>
+  <rect x="88" y="112" width="64.0" height="11" fill="var(--three)" opacity=".85"/>
+  <rect x="88" y="125" width="62.9" height="11" fill="var(--five)" opacity=".85"/>
+  <rect x="88" y="142" width="1.1" height="11" fill="var(--three)" opacity=".85"/>
+  <rect x="88" y="155" width="1.6" height="11" fill="var(--five)" opacity=".85"/>
+  <rect x="88" y="172" width="2.1" height="11" fill="var(--three)" opacity=".85"/>
+  <rect x="88" y="185" width="1.6" height="11" fill="var(--five)" opacity=".85"/>
+  <rect x="88" y="202" width="2.1" height="11" fill="var(--three)" opacity=".85"/>
+  <rect x="88" y="215" width="1.6" height="11" fill="var(--five)" opacity=".85"/>
+  <rect x="88" y="232" width="84.3" height="11" fill="var(--three)" opacity=".85"/>
+  <rect x="88" y="245" width="73.6" height="11" fill="var(--five)" opacity=".85"/>
+  <rect x="88" y="262" width="68.8" height="11" fill="var(--three)" opacity=".85"/>
+  <rect x="88" y="275" width="62.9" height="11" fill="var(--five)" opacity=".85"/>
+  <text x="276" y="38" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="var(--ink)">during migration</text>
+  <line x1="276.0" y1="44" x2="276.0" y2="288" stroke="var(--grid)" stroke-dasharray="0.7 2.6" stroke-linecap="round" stroke-width=".9"/>
+  <text x="276.0" y="303" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--ink)" text-anchor="middle">0</text>
+  <line x1="329.3" y1="44" x2="329.3" y2="288" stroke="var(--grid)" stroke-dasharray="0.7 2.6" stroke-linecap="round" stroke-width=".9"/>
+  <text x="329.3" y="303" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--ink)" text-anchor="middle">10</text>
+  <line x1="382.7" y1="44" x2="382.7" y2="288" stroke="var(--grid)" stroke-dasharray="0.7 2.6" stroke-linecap="round" stroke-width=".9"/>
+  <text x="382.7" y="303" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--ink)" text-anchor="middle">20</text>
+  <line x1="436.0" y1="44" x2="436.0" y2="288" stroke="var(--grid)" stroke-dasharray="0.7 2.6" stroke-linecap="round" stroke-width=".9"/>
+  <text x="436.0" y="303" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--ink)" text-anchor="middle">30</text>
+  <line x1="276" y1="288" x2="436" y2="288" stroke="var(--muted)" stroke-width="1"/>
+  <rect x="276" y="52" width="75.7" height="11" fill="var(--three)" opacity=".85"/>
+  <rect x="276" y="65" width="82.1" height="11" fill="var(--five)" opacity=".85"/>
+  <rect x="276" y="82" width="75.7" height="11" fill="var(--three)" opacity=".85"/>
+  <rect x="276" y="95" width="87.5" height="11" fill="var(--five)" opacity=".85"/>
+  <rect x="276" y="112" width="75.2" height="11" fill="var(--three)" opacity=".85"/>
+  <rect x="276" y="125" width="74.7" height="11" fill="var(--five)" opacity=".85"/>
+  <rect x="276" y="142" width="43.7" height="11" fill="var(--three)" opacity=".85"/>
+  <rect x="276" y="155" width="43.2" height="11" fill="var(--five)" opacity=".85"/>
+  <rect x="276" y="172" width="57.1" height="11" fill="var(--three)" opacity=".85"/>
+  <rect x="276" y="185" width="40.0" height="11" fill="var(--five)" opacity=".85"/>
+  <rect x="276" y="202" width="48.0" height="11" fill="var(--three)" opacity=".85"/>
+  <rect x="276" y="215" width="34.7" height="11" fill="var(--five)" opacity=".85"/>
+  <rect x="276" y="232" width="99.7" height="11" fill="var(--three)" opacity=".85"/>
+  <rect x="276" y="245" width="86.9" height="11" fill="var(--five)" opacity=".85"/>
+  <rect x="276" y="262" width="81.6" height="11" fill="var(--three)" opacity=".85"/>
+  <rect x="276" y="275" width="78.4" height="11" fill="var(--five)" opacity=".85"/>
+  <text x="464" y="38" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="var(--ink)">after migration</text>
+  <line x1="464.0" y1="44" x2="464.0" y2="288" stroke="var(--grid)" stroke-dasharray="0.7 2.6" stroke-linecap="round" stroke-width=".9"/>
+  <text x="464.0" y="303" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--ink)" text-anchor="middle">0</text>
+  <line x1="517.3" y1="44" x2="517.3" y2="288" stroke="var(--grid)" stroke-dasharray="0.7 2.6" stroke-linecap="round" stroke-width=".9"/>
+  <text x="517.3" y="303" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--ink)" text-anchor="middle">10</text>
+  <line x1="570.7" y1="44" x2="570.7" y2="288" stroke="var(--grid)" stroke-dasharray="0.7 2.6" stroke-linecap="round" stroke-width=".9"/>
+  <text x="570.7" y="303" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--ink)" text-anchor="middle">20</text>
+  <line x1="624.0" y1="44" x2="624.0" y2="288" stroke="var(--grid)" stroke-dasharray="0.7 2.6" stroke-linecap="round" stroke-width=".9"/>
+  <text x="624.0" y="303" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--ink)" text-anchor="middle">30</text>
+  <line x1="464" y1="288" x2="624" y2="288" stroke="var(--muted)" stroke-width="1"/>
+  <rect x="464" y="52" width="73.1" height="11" fill="var(--three)" opacity=".85"/>
+  <rect x="464" y="65" width="84.3" height="11" fill="var(--five)" opacity=".85"/>
+  <rect x="464" y="82" width="67.7" height="11" fill="var(--three)" opacity=".85"/>
+  <rect x="464" y="95" width="83.7" height="11" fill="var(--five)" opacity=".85"/>
+  <rect x="464" y="112" width="66.7" height="11" fill="var(--three)" opacity=".85"/>
+  <rect x="464" y="125" width="67.7" height="11" fill="var(--five)" opacity=".85"/>
+  <rect x="464" y="142" width="47.5" height="11" fill="var(--three)" opacity=".85"/>
+  <rect x="464" y="155" width="48.0" height="11" fill="var(--five)" opacity=".85"/>
+  <rect x="464" y="172" width="68.3" height="11" fill="var(--three)" opacity=".85"/>
+  <rect x="464" y="185" width="64.0" height="11" fill="var(--five)" opacity=".85"/>
+  <rect x="464" y="202" width="66.1" height="11" fill="var(--three)" opacity=".85"/>
+  <rect x="464" y="215" width="66.7" height="11" fill="var(--five)" opacity=".85"/>
+  <rect x="464" y="232" width="137.1" height="11" fill="var(--three)" opacity=".85"/>
+  <rect x="464" y="245" width="136.0" height="11" fill="var(--five)" opacity=".85"/>
+  <rect x="464" y="262" width="125.9" height="11" fill="var(--three)" opacity=".85"/>
+  <rect x="464" y="275" width="130.7" height="11" fill="var(--five)" opacity=".85"/>
+  <text x="0" y="68" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="var(--ink)">redis0</text>
+  <text x="0" y="46" font-family="IBM Plex Mono, monospace" font-size="8.5" fill="var(--muted)">donors (sg1–sg3)</text>
+  <text x="0" y="98" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="var(--ink)">redis1</text>
+  <text x="0" y="128" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="var(--ink)">redis2</text>
+  <text x="0" y="158" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="var(--ink)">redis3</text>
+  <text x="0" y="136" font-family="IBM Plex Mono, monospace" font-size="8.5" fill="var(--muted)">recipients (sg4–sg6)</text>
+  <text x="0" y="188" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="var(--ink)">redis4</text>
+  <text x="0" y="218" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="var(--ink)">redis5</text>
+  <text x="0" y="248" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="var(--ink)">ycsb0</text>
+  <text x="0" y="226" font-family="IBM Plex Mono, monospace" font-size="8.5" fill="var(--muted)">load generators</text>
+  <text x="0" y="278" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="var(--ink)">ycsb1</text>
+</svg>
+<figcaption>Mean busy time (100 &minus; <span class="mono">%idle</span>, all cores) from <span class="mono">mpstat</span> on all eight hosts, sampled once per second and averaged over each phase. Every host has 20 cores. Donors sg1&#8211;sg3 run on redis0&#8211;redis2; recipients sg4&#8211;sg6 on redis3&#8211;redis5, with sg4's two extra members placed on redis0 and redis1. ycsb0 and ycsb1 are pure load generators in both topologies.</figcaption>
+</figure>
+<p>Three things to read off it. <b>The donors are identical before the migration</b> &mdash; redis0 at 12.7% in both runs, redis1 at 12.1% in both &mdash; while sg4's leader redis3 idles at 0.2&#8211;0.3%. The two extra sg4 members are inert until the migration starts, so they cannot be what costs the donors 6% throughput in that phase.</p>
+<p><b>Nothing is saturated.</b> The busiest host in either run reaches 25% of its 20 cores. Throughput here is set by closed-loop latency across 800 client threads rather than by any server running out of capacity, which is why throughput and latency are two views of one measurement throughout this page.</p>
+<p><b>The load generators are not asymmetric either.</b> ycsb0 and ycsb1 sit at 15.8% and 12.9% before the migration with three replicas against 13.8% and 11.8% with five, and at 25.7% and 23.6% afterwards against 25.5% and 24.5%. The three-replica clients are, if anything, slightly <i>busier</i> before the migration, which is what you would expect of clients pushing 157k ops/s rather than 148k: client CPU tracks the throughput it achieved, so it is a consequence of the gap and not its cause.</p><p>So the CPU traces rule out the servers and the clients alike, and leave no on-host explanation for the pre-migration gap. The leading candidate is now a harness bug rather than anything measured here &mdash; see below.</p>
+
+<h2>Throughput, whole run</h2>
+<figure>
+<svg viewBox="0 0 660 232" role="img" aria-label="Whole-run throughput: aggregate YCSB 246,654 versus 240,394 ops per second; linearizability client 221,809 versus 207,674 ops">
+  <text x="0" y="14" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="var(--ink)">aggregate YCSB th/put — ops/s, both clients</text>
+  <rect x="124" y="24" width="391.4" height="20" fill="var(--three)" opacity=".85"/>
+  <text x="0" y="38" font-family="IBM Plex Mono, monospace" font-size="11" fill="var(--ink)">3 replicas</text>
+  <text x="521.4" y="38" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="var(--ink)">246,654</text>
+  <rect x="124" y="50" width="381.4" height="20" fill="var(--five)" opacity=".85"/>
+  <text x="0" y="64" font-family="IBM Plex Mono, monospace" font-size="11" fill="var(--ink)">5 replicas</text>
+  <text x="511.4" y="64" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="var(--ink)">240,394</text>
+  <line x1="124" y1="78" x2="600" y2="78" stroke="var(--muted)" stroke-width="1"/>
+  <line x1="124.0" y1="78" x2="124.0" y2="82" stroke="var(--muted)" stroke-width="1"/>
+  <text x="124.0" y="93" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--ink)" text-anchor="middle">0</text>
+  <line x1="282.7" y1="78" x2="282.7" y2="82" stroke="var(--muted)" stroke-width="1"/>
+  <text x="282.7" y="93" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--ink)" text-anchor="middle">100k</text>
+  <line x1="441.3" y1="78" x2="441.3" y2="82" stroke="var(--muted)" stroke-width="1"/>
+  <text x="441.3" y="93" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--ink)" text-anchor="middle">200k</text>
+  <line x1="600.0" y1="78" x2="600.0" y2="82" stroke="var(--muted)" stroke-width="1"/>
+  <text x="600.0" y="93" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--ink)" text-anchor="middle">300k</text>
+  <text x="0" y="118" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="var(--ink)">linearizability client — ops/run</text>
+  <rect x="124" y="128" width="422.3" height="20" fill="var(--three)" opacity=".85"/>
+  <text x="0" y="142" font-family="IBM Plex Mono, monospace" font-size="11" fill="var(--ink)">3 replicas</text>
+  <text x="552.3" y="142" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="var(--ink)">221,809</text>
+  <rect x="124" y="154" width="395.4" height="20" fill="var(--five)" opacity=".85"/>
+  <text x="0" y="168" font-family="IBM Plex Mono, monospace" font-size="11" fill="var(--ink)">5 replicas</text>
+  <text x="525.4" y="168" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="var(--ink)">207,674</text>
+  <line x1="124" y1="182" x2="600" y2="182" stroke="var(--muted)" stroke-width="1"/>
+  <line x1="124.0" y1="182" x2="124.0" y2="186" stroke="var(--muted)" stroke-width="1"/>
+  <text x="124.0" y="197" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--ink)" text-anchor="middle">0</text>
+  <line x1="314.4" y1="182" x2="314.4" y2="186" stroke="var(--muted)" stroke-width="1"/>
+  <text x="314.4" y="197" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--ink)" text-anchor="middle">100k</text>
+  <line x1="504.8" y1="182" x2="504.8" y2="186" stroke="var(--muted)" stroke-width="1"/>
+  <text x="504.8" y="197" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--ink)" text-anchor="middle">200k</text>
+</svg>
+<div class="key"><span><i style="background:var(--three)"></i>3 replicas</span><span><i style="background:var(--five)"></i>5 replicas</span></div>
+<figcaption>Two measurements of the same runs. YCSB (−2.5%) spans the full 90 s, two thirds of it post-migration steady state where the two topologies are identical, so it understates the migration-time cost. The linearizability client (−6.4%) concentrates its work around the migration, so it absorbs more of the slowdown.</figcaption>
+</figure>
+
+<h2>Latency, whole run</h2>
+<figure>
+<svg viewBox="0 0 660 196" role="img" aria-label="Mean latency whole run: reads 3.13 versus 3.21 milliseconds; writes 3.21 versus 3.29">
+  <text x="0" y="10" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="var(--ink)">mean latency — ms</text>
+  <rect x="124" y="18" width="425.0" height="20" fill="var(--three)" opacity=".85"/>
+  <text x="0" y="32" font-family="IBM Plex Mono, monospace" font-size="11" fill="var(--ink)">read · 3 replicas</text>
+  <text x="555.0" y="32" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="var(--ink)">3.13 ms</text>
+  <rect x="124" y="44" width="436.0" height="20" fill="var(--five)" opacity=".85"/>
+  <text x="0" y="58" font-family="IBM Plex Mono, monospace" font-size="11" fill="var(--ink)">read · 5 replicas</text>
+  <text x="566.0" y="58" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="var(--ink)">3.21 ms</text>
+  <rect x="124" y="78" width="436.0" height="20" fill="var(--three)" opacity=".85"/>
+  <text x="0" y="92" font-family="IBM Plex Mono, monospace" font-size="11" fill="var(--ink)">write · 3 replicas</text>
+  <text x="566.0" y="92" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="var(--ink)">3.21 ms</text>
+  <rect x="124" y="104" width="447.2" height="20" fill="var(--five)" opacity=".85"/>
+  <text x="0" y="118" font-family="IBM Plex Mono, monospace" font-size="11" fill="var(--ink)">write · 5 replicas</text>
+  <text x="577.2" y="118" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" fill="var(--ink)">3.29 ms</text>
+  <line x1="124" y1="136" x2="600" y2="136" stroke="var(--muted)" stroke-width="1"/>
+  <line x1="124.0" y1="136" x2="124.0" y2="140" stroke="var(--muted)" stroke-width="1"/>
+  <text x="124.0" y="151" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--ink)" text-anchor="middle">0</text>
+  <line x1="260.0" y1="136" x2="260.0" y2="140" stroke="var(--muted)" stroke-width="1"/>
+  <text x="260.0" y="151" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--ink)" text-anchor="middle">1</text>
+  <line x1="396.0" y1="136" x2="396.0" y2="140" stroke="var(--muted)" stroke-width="1"/>
+  <text x="396.0" y="151" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--ink)" text-anchor="middle">2</text>
+  <line x1="532.0" y1="136" x2="532.0" y2="140" stroke="var(--muted)" stroke-width="1"/>
+  <text x="532.0" y="151" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--ink)" text-anchor="middle">3</text>
+</svg>
+<div class="key"><span><i style="background:var(--three)"></i>3 replicas</span><span><i style="background:var(--five)"></i>5 replicas</span></div>
+<figcaption>Both +2.6%. These are saturated-queue latencies under 400 threads per client, not idle response times — the absolute values reflect the offered load, and only the gap between the two topologies is meaningful here.</figcaption>
+</figure>
+
+<p>Drawn from zero, the serving charts are almost flat while the migration chart is not. That contrast is the finding: widening the group is paid for during migration, not during normal operation.</p>
+
+<h2>Full comparison</h2>
+<div class="scroll"><table class="tbl">
+<tr><th>metric</th><th>3 replicas</th><th>5 replicas</th><th>delta</th></tr>
+<tr><td>Migration window</td><td class="n">9.02 s</td><td class="n">10.97 s</td><td class="n d">+21.6%</td></tr>
+<tr><td>Per-batch handover, sg4</td><td class="n">0.68 s</td><td class="n">1.23 s</td><td class="n d">+81%</td></tr>
+<tr><td>YCSB throughput, aggregate</td><td class="n">246,654 ops/s</td><td class="n">240,394 ops/s</td><td class="n d">−2.5%</td></tr>
+<tr><td>Linearizability client ops</td><td class="n">221,809</td><td class="n">207,674</td><td class="n d">−6.4%</td></tr>
+<tr><td>Read latency, mean</td><td class="n">3.13 ms</td><td class="n">3.21 ms</td><td class="n d">+2.6%</td></tr>
+<tr><td>Write latency, mean</td><td class="n">3.21 ms</td><td class="n">3.29 ms</td><td class="n d">+2.6%</td></tr>
+<tr><td>Run time</td><td class="n">90.3 s</td><td class="n">90.3 s</td><td class="n flat">—</td></tr>
+<tr><td>Linearizability violations</td><td class="n">0</td><td class="n">0</td><td class="n flat">—</td></tr>
+</table></div>
+
+<h2>Reading the two throughput figures</h2>
+<p>They measure different things and differ by design. The YCSB figure covers the full 90 s run, two thirds of which is post-migration steady state where the two topologies measure the same, so the migration is heavily diluted. The linearizability client concentrates its work around the migration, so it absorbs more of the slowdown — which is why it shows −6.4% against YCSB's −2.5%.</p>
+<p>Run time is identical in both topologies because the workload is fixed-duration. The cost appears as fewer operations completed, never as a longer run.</p>
+
+<h2>Why serving barely moves</h2>
+<p>After the migration it does not move at all: 297.1k against 297.9k ops/s, 2.65 ms read latency in both. A write commits on a majority — three of five instead of two of three — which is one extra acknowledgement from nodes already receiving the entry. Diluted over a group holding one sixth of the slots, that cost lands well under this run’s noise floor, so the honest statement is that it was not resolvable here rather than that it is zero. The migration pays a different price: the full batch must physically traverse every hop of the chain, and two extra hops are two extra 1.4 GB transfers in sequence.</p>
+<p>Both costs predate the correctness fixes and are unchanged by them: the five-replica migration took 11.12 s before the fixes and 10.97 s after.</p>
+
+<hr>
+<div class="prov">
+<dl>
+<dt>Build</dt><dd>final, four fixes, debug counters removed</dd>
+<dt>Runs</dt><dd>lincheck: 4 HEALTHY per topology. Throughput and latency: <b>one run per topology</b>, same cluster, back to back — no between-run error bars</dd>
+<dt>Workload</dt><dd><span class="mono">workloada_lin_quick_uniform</span> · 400 threads × 2 YCSB clients · 90 s</dd>
+<dt>Topology</dt><dd>3 → 6 scale-out, pairwise; only <span class="mono">sg4</span> widened, <span class="mono">sg5</span>/<span class="mono">sg6</span> stay 3-wide</dd>
+<dt>Source</dt><dd><span class="mono">experiments/2026-11-11_stale_read_src/</span></dd>
+<dt>Figures</dt><dd>rebuilt from the raw run directories by <span class="mono">experiments/tools/scaleout/paper_3vs5.py</span> (matplotlib, print-sized, grayscale)</dd>
+</dl>
+</div>
+</div>

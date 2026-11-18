@@ -37,8 +37,9 @@ as root, at every boot. Its last step checks out this branch in `/users/entall/r
 `experiments/tools/panel/cloudlab_setup.sh`. On **redis0** that script installs and starts the
 service for the owner of the checkout (`entall`). On the other nodes it does nothing.
 
-The URL with the token is printed in `/var/tmp/startup-2.txt` and saved in
-`~/.experiment_panel/url`. Because the startup service runs at every boot, the service is
+The URL is printed in `/var/tmp/startup-2.txt` and saved in `~/.experiment_panel/url`. The password
+is the one `install_service.sh` carries (see [The password](#the-password)), so a new cluster needs
+no setting up: open the URL and sign in. Because the startup service runs at every boot, the service is
 reinstalled each time, which is harmless. To use another controller or user, set
 `PANEL_CONTROLLER` / `PANEL_USER` for the script.
 
@@ -47,22 +48,36 @@ reinstalled each time, which is harmless. To use another controller or user, set
 ```bash
 cd /users/entall/rd
 python3 experiments/tools/panel/panel.py                   # http://localhost:8765 only
-python3 experiments/tools/panel/panel.py --host 0.0.0.0    # public, with a token (below)
+python3 experiments/tools/panel/panel.py --host 0.0.0.0    # public, asks for a password (below)
 ```
 
-Options: `--port` (default 8765) and `--token` (default: the token kept in
-`~/.experiment_panel/token`, created the first time it binds to a non-local address).
+Options: `--port` (default 8765) and `--password` (default: `$PANEL_PASSWORD`, else the password in
+`~/.experiment_panel/password`, which is created with a random one the first time the panel binds to
+a non-local address).
 
 ### Open it
 
-- **Public**: `http://<redis0 public IP>:8765/?token=<token>`. The service prints this URL, and the
-  token is also in `~/.experiment_panel/token`. After the first visit the browser keeps the token in
-  a cookie.
+- **Public**: `http://<redis0 public IP>:8765/`. The page asks for the password and then keeps a
+  session cookie (a year, or until "sign out"); nothing secret is in the URL.
 - **Local**: VS Code forwards the port, or use `ssh -L 8765:localhost:8765 redis0` and open
-  `http://localhost:8765`.
+  `http://localhost:8765`. Bound to 127.0.0.1 the panel asks for nothing.
 
-Every request needs the token. A page that only shows data still lets anyone with the link start
-and stop runs, so do not paste the link in public places.
+### The password
+
+- it is the same on every cluster: `install_service.sh` writes `DEFAULT_PASSWORD` (set at the top of
+  that script, currently `willow-timber-turret-83`) into `~/.experiment_panel/password` when that
+  file does not exist yet, so a freshly built cluster comes up with the password you already know and
+  there is nothing to set after a rebuild;
+- a password already in the file is never overwritten; `install_service.sh --password <pw>` (or
+  `PANEL_PASSWORD=<pw> install_service.sh`) replaces it;
+- to change it by hand: put one line in `~/.experiment_panel/password` (mode 600) and
+  `systemctl restart experiment-panel` (or restart `panel.py`);
+- `panel.py --password <pw>` or `PANEL_PASSWORD=<pw>` override the file for one run;
+- the session cookie is derived from the password, so changing the password signs every browser out;
+- five wrong tries from one address start a lock-out that doubles up to five minutes.
+
+A page that only shows data still lets anyone who signs in start and stop runs, so treat the
+password as the key to the cluster.
 
 ## Use it
 
@@ -76,6 +91,18 @@ and stop runs, so do not paste the link in public places.
   moving dots, leaders (★), crashed nodes (red ✕), the rounds each replica holds, and where an
   interrupted round comes from after a crash. Below it are the run.log / playbook.log / driver log.
 
+**RDMA bandwidth**: its own tab, for a different kind of experiment —
+`experiments/tools/rdma_bw/run_bw.sh`, perftest over rdma_cm between the donor and recipient hosts,
+no redis and no playbook: the fabric ceiling the migration throughput is read against. Pick the **NIC**
+from the dropdown (it lists every interface, offers the ones up and addressed on all six hosts, and
+says why the rest are not; the ceiling follows the link speed), the verbs (`WRITE`, `READ`, `SEND`,
+`WRITE_QP`, `WRITE_BIDIR`, `WRITE_ALL`) and the `BW_*` knobs, then Run now or queue it. While it runs the tab shows the measurements as they land (Gb/s per pair and
+message size, and what share of the ceiling that is) and the live `run.log`; below that, every past
+bandwidth run with buttons for its `run.log`, `results.csv`, raw perftest output and files. The
+Dashboard's chart and topology are hidden for these runs and point here instead. Measured
+2026-11-10: 23.13 Gb/s per pair, 69.4 Gb/s with all three pairs at once (100% of the ceiling both
+ways). See `experiments/tools/rdma_bw/README.md`.
+
 **Experiments**: every run in `/tmp/lincheck/*` and every `experiments/*/data` folder, newest first,
 with a search box and a kind filter:
 - click a row for its scenarios, its figures (PNG + PDF, or all as a zip), and the files and node
@@ -85,7 +112,8 @@ with a search box and a kind filter:
 
 **+ New experiment**:
 - **Runner**: `custom_scaleout_3to6/run_all.sh`, `lincheck/run_all_lin.sh`, or an
-  `experiments/*/run.sh` (that one also copies into `data/` and draws figures).
+  `experiments/*/run.sh` (that one also copies into `data/` and draws figures). The raw RDMA
+  bandwidth test is not here: it is a different kind of experiment and has its own tab.
 - **Scenarios** run in the order you click them.
 - **Env** fields: blank uses the script's default, which is shown greyed.
 - **Run now** refuses while the cluster is busy (`/tmp/cluster_in_use`, or any runner,
@@ -131,16 +159,20 @@ in `panel.py` for the full list. What the watchdog did is logged in
 |---|---|
 | `panel.py` | server: jobs and queue, SSE stream, log / YCSB / server-log tails, health watchdog, API |
 | `index.html` | the whole page (no build step, no external scripts) |
+| `login.html` | the sign-in page, served instead of `index.html` without a session |
+| `../rdma_bw/` | the raw RDMA bandwidth runner (`run_bw.sh`, `scenarios.env`), listed in the launch form |
 | `figures_for_run.sh` | house-style figures of one scenario run: `figures_for_run.sh <run dir> [out root]` |
 | `experiment-panel.service`, `install_service.sh` | start at boot (`--user <name>` when run as root) |
 | `cloudlab_setup.sh` | CloudLab startup hook: runs `install_service.sh` on the controller only |
-| `~/.experiment_panel/` | `jobs/*.json`, `queue.json`, `token`, `url`, `panel.log`, `watchdog.json` |
+| `~/.experiment_panel/` | `jobs/*.json`, `queue.json`, `password`, `url`, `panel.log`, `watchdog.json` |
 | `$OUT_ROOT/panel_data/` | snapshot of each scenario's `/tmp/experiments/<exp>`, which the next run would overwrite |
 
 ## Troubleshooting
 
 - **Page does not load**: check `systemctl status experiment-panel` and the end of
   `~/.experiment_panel/panel.log`, and that port 8765 is reachable from where you are.
+- **It asks for a password you do not have**: read it on redis0 with
+  `cat ~/.experiment_panel/password`, or write a new one into that file and restart the service.
 - **"health check failed"**: a host is down or full. The banner names it. A host that answers ping
   but not SSH is hung and needs a power cycle from the testbed console.
 - **"cluster busy"**: something else holds the cluster. The status pill says what (lock file or

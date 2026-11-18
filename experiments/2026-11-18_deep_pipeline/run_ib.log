@@ -1,0 +1,16 @@
+
+=================== IB_P3  mode=pairwise  16:31:37 ===================
+[setup 16:31:42] cluster ready (redis, redisraft, ycsb, workloads, lincheck present and built from the current source)
+[ib]   mode=pairwise rc=0
+[ib]   [lin 16:37:38] OVERALL: PASS (lincheck rc=0, postcheck rc=0)
+[ib]     COLD-EXCLUDED  (sg1 FLIPPING -> last donor DONE) :   9.06s   [09:34:50.484 -> 09:34:59.546]
+0 total
+
+=================== IB_D3  mode=deep  16:37:40 ===================
+[setup 16:37:45] cluster ready (redis, redisraft, ycsb, workloads, lincheck present and built from the current source)
+[ib]   mode=deep rc=0
+[ib]   [lin 16:43:38] OVERALL: FAIL (lincheck rc=1, postcheck rc=0)
+[ib]     COLD-EXCLUDED  (sg1 FLIPPING -> last donor DONE) :  35.27s   [09:40:53.256 -> 09:41:28.528]
+0 total
+
+[ib] done 2026-11-18T16:43:40Z

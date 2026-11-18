@@ -1,0 +1,18 @@
+== S8  kills: redis0 at +0.00
+  sg1: failure detection (election timeout) -> pre-candidate                      +0.00 ->  +0.54  =  0.54 s
+  sg1: election (pre-vote + vote) -> new leader                                   +0.54 ->  +0.85  =  0.31 s
+  sg1: donor decides the roll-forward (re-home / resume plan)                     +0.85 ->  +0.85  =  0.00 s
+  sg1 re-ship: setup                                                              +0.85 ->  +0.86  =  0.01 s
+  sg1 re-ship: copy donor -> recipient leader                                     +0.86 ->  +1.39  =  0.54 s
+  sg4 re-ship: replication leader -> F1                                           +1.00 ->  +1.52  =  0.52 s
+  sg4 re-ship: INDEX UPDATE (leader merge, gated on F1 holding each block)        +1.00 ->  +1.52  =  0.52 s
+  sg1 re-ship: durable -> TXN_DONE + NARROW                                       +1.53 ->  +1.54  =  0.01 s
+  CLIENT pair A keys in flight (13 keys): outage median (typical -0.12 -> +0.24)  +0.00 ->  +0.24  =  0.24 s
+  CLIENT pair A keys in flight (13 keys): outage max                              +0.00 ->  +1.14  =  1.14 s
+  CLIENT pair A keys in flight: served again (median key)                         +0.00 ->  +0.24  =  0.24 s
+  CLIENT pair A keys on donor (54 keys): outage median (typical -0.05 -> +1.01)   +0.00 ->  +1.01  =  1.01 s
+  CLIENT pair A keys on donor (54 keys): outage max                               +0.00 ->  +1.40  =  1.40 s
+  CLIENT pair A keys on donor: served again (median key)                          +0.00 ->  +1.01  =  1.01 s
+  CLIENT unaffected keys: outage median (probe threads stuck on dead keys)        +0.00 ->  +0.24  =  0.24 s
+  CLIENT unaffected keys: outage max                                              +0.00 ->  +1.67  =  1.67 s
+wrote /users/entall/rd/experiments/2026-11-07_crash_suite_commit_point/figures/S8_recovery.png

@@ -33,7 +33,25 @@ DEAD = {"S1": ["sg4"], "S2": ["sg1"], "S8": ["sg1"], "S5": ["sg4", "sg1"], "S9":
         "C1": ["sg1"], "C2": ["sg1"], "C3": ["sg1"], "C4": ["sg4"], "C5": ["sg4"], "C6": ["sg4"], "C7": ["sg4"],
         "C8": [], "C9": [], "C10": ["sg4", "sg1"], "C11": ["sg4"], "C12": [], "C13": ["sg4"], "C14": [],
         "C15": [], "C16": [], "C17": ["sg4"],
-        "S10": ["sg4"], "S11": ["sg4"], "S12": ["sg4"]}[sc]   # S10-S12 = C5, C7, C6
+        "S10": ["sg4"], "S11": ["sg4"], "S12": ["sg4"],       # S10-S12 = C5, C7, C6
+        "HEALTHY": [],                                        # no fault: nothing dies
+        "S13": ["sg4"],                                       # S13 = S11's kill point + merge_hold
+        # Q1-Q4: the 5-replica commit point (ansible/crash/scenarios.env). All four kill the
+        # sg4 leader redis3; the recipient just has four followers instead of two.
+        "Q1": ["sg4"], "Q2": ["sg4"], "Q3": ["sg4"], "Q4": ["sg4"],
+        # An unknown scenario used to raise KeyError here, which killed the whole breakdown
+        # and left the suite table's "no leader" / "unavail" columns blank with no figure
+        # (S13, 2026-11-11). Default to the recipient leader and say so instead.
+        }.get(sc, "?")
+if DEAD == "?":
+    # Unknown scenario: default to the recipient leader rather than raise. (It used to be a bare
+    # [sc] lookup, and the KeyError killed the whole breakdown -- no figure and two blank columns
+    # in the suite table, S13 on 2026-11-11.) A sentinel, NOT `or`: several scenarios legitimately
+    # have an EMPTY list (S3, S4, C8, C9, C12, C14, C15, C16, HEALTHY -- nothing dies, or only a
+    # follower does), and `or` would treat those as missing and claim the sg4 leader died.
+    print("recovery_breakdown: scenario %r not in DEAD, assuming the sg4 leader dies; add it to "
+          "DEAD if that is wrong" % sc)
+    DEAD = ["sg4"]
 FOLLOWER = {"S3": ("sg1", "redis1"), "S4": ("sg4", "redis4"), "C8": ("sg4", "redis4"), "C9": ("sg1", "redis1"),
             "C12": ("sg4", "redis4"), "C14": ("sg4", "redis4")}.get(sc)
 LOGT = re.compile(r"\d+:\w (\d\d \w\w\w \d{4} \d\d:\d\d:\d\d\.\d+) [*#] (.*)")
@@ -41,8 +59,23 @@ ts = lambda s: datetime.datetime.strptime(s, "%d %b %Y %H:%M:%S.%f").timestamp()
 
 kills = sorted((float(m.group(2)), m.group(1)) for l in open(d + "/run.log", errors="ignore")
                for m in [re.search(r"(?:KILLED|STOPPED|PARTITIONED) (\S+) .*t_(?:kill|stop|part)=([\d.]+)", l)] if m)
-if not kills:
-    sys.exit("%s: no fault in %s/run.log (nothing to break down)" % (sc, d))
+# A NO-FAULT run (HEALTHY) has no crash to anchor on. Rather than refuse it, anchor t=0 on the
+# START OF THE MIGRATION -- the first donor worker to enter TRANSFER -- and draw the same lanes.
+# That is the baseline the crash figures are read against: same pipeline, nothing cut.
+NO_FAULT = not kills
+if NO_FAULT:
+    _t0 = None
+    for _f in glob.glob(d + "/logs/redis*/*.log"):
+        for _l in open(_f, errors="ignore"):
+            _m = LOGT.match(_l)
+            if _m and "state=TRANSFER" in _m.group(2):
+                _tt = ts(_m.group(1))
+                if _t0 is None or _tt < _t0:
+                    _t0 = _tt
+                break
+    if _t0 is None:
+        sys.exit("%s: no fault and no migration in %s/logs (nothing to break down)" % (sc, d))
+    kills = [(_t0, None)]          # time origin only; emitted as [] so the figure draws no crash
 # what each fault was, for the figures: kill, or a partition / freeze with its length
 faults = []
 for l in open(d + "/run.log", errors="ignore"):
@@ -406,7 +439,8 @@ for f in glob.glob(y + "/ycsb/*/tmp/ycsb_output_ycsb*"):
             tot[int((t - k0) // 1)] += float(m.group(3))
 
 # ---- table ---------------------------------------------------------------------------------------
-print("== %s  kills: %s" % (sc, ", ".join("%s at %+.2f" % (h, k - k0) for k, h in kills)))
+print("== %s  %s" % (sc, "no fault (t=0 is the migration start)" if NO_FAULT else
+      "kills: " + ", ".join("%s at %+.2f" % (h, k - k0) for k, h in kills)))
 for name, a, b in rows:
     if a is None or b is None:
         print("  %-78s   n/a" % name)
@@ -490,6 +524,22 @@ for (g, h, i), e in sorted(tr.items(), key=lambda kv: kv[1].get("start", 0)):
         # test hook held F1's forward 6 s, across the crash)
         if a0 is not None and asy[0] is not None and asy[0] - a0 > 0.1:
             asy_wait = [a0, asy[0]]
+    # When EACH recipient replica finished its own index update of this round. The leader logs
+    # "INDEX-UPDATE done: role=leader sess=<mig_id>"; every follower logs role=follower under the
+    # round's chain_sess, so the two session ids below name exactly this round's lines. Collected
+    # per host because a round is only indexed EVERYWHERE when the LAST replica is done -- the
+    # leader finishing says nothing about the followers (cluster_rdma.c:3894-3902).
+    idx_done = []
+    _sess_ids = {str(i)}
+    if cs is not None:
+        _sess_ids.add(S)
+    for _t, _h, _g, _x in ev:
+        if _g != rg or "INDEX-UPDATE done" not in _x:
+            continue
+        _m = re.search(r"INDEX-UPDATE done: role=(\w+) sess=(\d+) ", _x)
+        if _m is not None and _m.group(2) in _sess_ids:
+            idx_done.append({"host": _h, "t": _t, "role": _m.group(1)})
+    idx_done.sort(key=lambda z: z["t"])
     if adopted is not None:
         adopted.pop("repl", None)     # F1 -> F2 is the async chain replication row now
     # A round that landed on the recipient leader before the crash but whose chain replication to
@@ -503,7 +553,7 @@ for (g, h, i), e in sorted(tr.items(), key=lambda kv: kv[1].get("start", 0)):
                        "ok": "DONE" in e or dur is not None,
                        "copy": [e["TRANSFER"], cend], "repl": [fp, wr], "idx": [fp, md],
                        "async": asy, "async_wait": asy_wait, "done": e.get("DONE", dur), "adopted": adopted,
-                       "held": held})
+                       "held": held, "idx_done": idx_done})
 
 # phases as JSON next to the figure (for compact paper figures: paper_recovery.py)
 # What the refetch found, per pair: where the interrupted round was after the crash.
@@ -537,7 +587,7 @@ for P, (dg, rg, _lo, _hi) in PAIRS.items():
     if res is not None:
         refetch[P] = res
 
-json.dump({"scenario": sc, "kills": [[h, k - k0] for k, h in kills], "refetch": refetch,
+json.dump({"scenario": sc, "kills": [] if NO_FAULT else [[h, k - k0] for k, h in kills], "refetch": refetch,
            "faults": [dict(f, t=f["t"] - k0) for f in sorted(faults, key=lambda f: f["t"])],
            # every leader election of every group: [sg, host, t] (a kill of the current leader is a
            # no-leader interval until the next one, also for a second kill, C11)

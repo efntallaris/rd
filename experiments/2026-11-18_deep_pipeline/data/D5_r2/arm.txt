@@ -1,0 +1,4 @@
+mode=deep rc=0
+args=-e raft_election_timeout=500 -e @/users/entall/rd/ansible/experiments/custom_scaleout_3to6/topology_5replica.yml -e ycsb_preconnect=10.10.1.4:8003,10.10.1.5:8003,10.10.1.6:8003,10.10.1.1:8003,10.10.1.2:8003,10.10.1.5:8001,10.10.1.6:8001,10.10.1.4:8001,10.10.1.6:8002,10.10.1.4:8002,10.10.1.5:8002
+[lin 18:06:21] OVERALL: PASS (lincheck rc=0, postcheck rc=0)
+  COLD-EXCLUDED  (sg1 FLIPPING -> last donor DONE) :   8.42s   [11:03:26.771 -> 11:03:35.191]

@@ -1,0 +1,14 @@
+[run] start 2026-11-13T15:49:30Z  reps=1
+[run] arms: A_REP3_400
+
+==================================================================
+[run] A_REP3_400_r1  threads=400  15:49:30
+[run]   extra: -e raft_election_timeout=500
+==================================================================
+[setup 15:49:33] cluster ready (redis, redisraft, ycsb, workloads, lincheck present and built from the current source)
+[run] A_REP3_400_r1 collected -> /users/entall/rd/experiments/2026-11-13_client_confound/data/A_REP3_400_r1
+[run]   threads=400 rc=0
+[run]   args=-e raft_election_timeout=500
+[run]   [lin 15:55:04] OVERALL: PASS (lincheck rc=0, postcheck rc=0)
+
+[run] all arms finished 2026-11-13T15:55:05Z

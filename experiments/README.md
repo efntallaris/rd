@@ -22,7 +22,10 @@ experiments/
 │   ├── analyze_crash.py          crash campaign metrics + per-scenario figures
 │   ├── build_artifact.py         crash campaign HTML report
 │   ├── analyze_double_read_trace.py   client double-read trace analysis
-│   └── figure_*.py               paper figures (protocol diagram, social-network figure)
+│   ├── figure_*.py               paper figures (protocol diagram, social-network figure)
+│   ├── panel/               the web dashboard: launch, queue, watch and replay runs (README.md)
+│   └── rdma_bw/             raw RDMA bandwidth (perftest over rdma_cm): the fabric ceiling the
+│                            migration numbers are read against; a runner in the panel (README.md)
 ├── _template/               copy this to start a new experiment
 └── <YYYY-MM-DD>_<name>/
     ├── README.md            question, setup, commit, result

@@ -1,0 +1,7 @@
+threads=800 rc=0
+args=-e raft_election_timeout=500 -e @/users/entall/rd/ansible/experiments/custom_scaleout_3to6/topology_5replica.yml -e ycsb_preconnect=10.10.1.4:8003,10.10.1.5:8003,10.10.1.6:8003,10.10.1.1:8003,10.10.1.2:8003,10.10.1.5:8001,10.10.1.6:8001,10.10.1.4:8001,10.10.1.6:8002,10.10.1.4:8002,10.10.1.5:8002
+[lin 17:47:38] OVERALL: PASS (lincheck rc=0, postcheck rc=0)
+/users/entall/rd/experiments/2026-11-13_client_confound/data/E_REP5_800_fixed_r2/exp/ycsb/ycsb0/tmp/ycsb_output_load_ycsb0:[OVERALL], Throughput(ops/sec), 13446.88480502017
+/users/entall/rd/experiments/2026-11-13_client_confound/data/E_REP5_800_fixed_r2/exp/ycsb/ycsb0/tmp/ycsb_output_ycsb0:[OVERALL], Throughput(ops/sec), 120518.60712387029
+/users/entall/rd/experiments/2026-11-13_client_confound/data/E_REP5_800_fixed_r2/exp/ycsb/ycsb1/tmp/ycsb_output_load_ycsb1:[OVERALL], Throughput(ops/sec), 13466.199838405602
+/users/entall/rd/experiments/2026-11-13_client_confound/data/E_REP5_800_fixed_r2/exp/ycsb/ycsb1/tmp/ycsb_output_ycsb1:[OVERALL], Throughput(ops/sec), 121760.66311321905

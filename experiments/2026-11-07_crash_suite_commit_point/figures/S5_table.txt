@@ -1,0 +1,23 @@
+== S5  kills: redis0 at +0.00, redis3 at +0.00
+  sg1: failure detection (election timeout) -> pre-candidate                      +0.00 ->  +0.66  =  0.66 s
+  sg1: election (pre-vote + vote) -> new leader                                   +0.66 ->  +0.84  =  0.17 s
+  sg4: failure detection (election timeout) -> pre-candidate                      +0.00 ->  +0.57  =  0.57 s
+  sg4: election (pre-vote + vote) -> new leader                                   +0.57 ->  +0.57  =  0.01 s
+  sg4 new leader: INDEX UPDATE of durable data (then serves)                      +0.57 ->  +0.57  =  0.00 s
+  sg1: donor decides the roll-forward (re-home / resume plan)                     +0.84 ->  +0.84  =  0.00 s
+  sg1: donor decides the roll-forward (re-home / resume plan)                     +2.03 ->  +2.04  =  0.02 s
+  sg1 re-ship: setup                                                              +2.04 ->  +2.05  =  0.01 s
+  sg1 re-ship: copy donor -> recipient leader                                     +2.05 ->  +2.55  =  0.50 s
+  sg4 re-ship: replication leader -> F1                                           +2.18 ->  +2.68  =  0.50 s
+  sg4 re-ship: INDEX UPDATE (leader merge, gated on F1 holding each block)        +2.18 ->  +2.68  =  0.50 s
+  sg1 re-ship: durable -> TXN_DONE + NARROW                                       +2.69 ->  +2.70  =  0.01 s
+  sg4 new leader: rebuild replication chain (dead-peer connect timeout)           +0.57 ->  +0.70  =  0.13 s
+  CLIENT pair A keys in flight (13 keys): outage median (typical -0.05 -> +1.28)  +0.00 ->  +1.28  =  1.28 s
+  CLIENT pair A keys in flight (13 keys): outage max                              +0.00 ->  +1.85  =  1.85 s
+  CLIENT pair A keys in flight: served again (median key)                         +0.00 ->  +1.28  =  1.28 s
+  CLIENT pair A keys on donor (54 keys): outage median (typical -0.10 -> +1.07)   +0.00 ->  +1.07  =  1.07 s
+  CLIENT pair A keys on donor (54 keys): outage max                               +0.00 ->  +1.74  =  1.74 s
+  CLIENT pair A keys on donor: served again (median key)                          +0.00 ->  +1.07  =  1.07 s
+  CLIENT unaffected keys: outage median (probe threads stuck on dead keys)        +0.00 ->  +0.23  =  0.23 s
+  CLIENT unaffected keys: outage max                                              +0.00 ->  +1.78  =  1.78 s
+wrote /users/entall/rd/experiments/2026-11-07_crash_suite_commit_point/figures/S5_recovery.png
