@@ -183,6 +183,39 @@ def local_keys(host, port, want_slot=in_ranges):
     return keys
 
 
+def local_digests(host, port, keys, per_cmd=2000):
+    """Per-key digests computed ON THE SERVER (DEBUG DIGEST-VALUE), instead of
+    shipping every value here to hash locally.
+
+    local_values below pulls the full value of every migrated key: ~1 KB each, so at
+    5M keys (~833k per recipient group) that is ~830 MB per replica through one
+    pipeline on a 60 s socket. It timed out -- "replicas FAIL error: closed", and
+    every later check then saw no live replicas (2026-11-18, 5M-key run). The digest
+    is 40 hex bytes per key, ~25x less, and the comparison is unchanged because only
+    equality across replicas matters here.
+    """
+    if not keys:
+        return []
+    c = Resp(host, port, timeout=60)
+    try:
+        cmds = [("RAFT.DEBUG", "EXEC", "DEBUG", "DIGEST-VALUE") + tuple(keys[i:i + per_cmd])
+                for i in range(0, len(keys), per_cmd)]
+        rs = c.pipeline(cmds, batch=8)
+    finally:
+        c.close()
+    out = []
+    for r in rs:
+        if isinstance(r, Exception):
+            raise RuntimeError("DIGEST-VALUE on %s:%d: %s" % (host, port, r))
+        if not isinstance(r, list):
+            raise RuntimeError("DIGEST-VALUE on %s:%d: unexpected reply %r" % (host, port, r))
+        out.extend(x if isinstance(x, bytes) else repr(x).encode() for x in r)
+    if len(out) != len(keys):
+        raise RuntimeError("DIGEST-VALUE on %s:%d: got %d digests for %d keys"
+                           % (host, port, len(out), len(keys)))
+    return out
+
+
 def local_values(host, port, keys):
     c = Resp(host, port, timeout=60)
     try:
@@ -199,7 +232,7 @@ def local_values(host, port, keys):
 
 def digest(host, port, want_slot=in_ranges):
     keys = sorted(set(local_keys(host, port, want_slot=want_slot)))
-    vals = local_values(host, port, keys)
+    vals = local_digests(host, port, keys)
     h = hashlib.sha256()
     for k, v in zip(keys, vals):
         h.update(k + b"\0" + (v if v is not None else b"<nil>") + b"\n")

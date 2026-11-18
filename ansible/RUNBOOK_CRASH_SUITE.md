@@ -133,7 +133,14 @@ does is in `experiments/2026-10-20_scaleout_3to6_crash_recovery/README.md`; the 
 - `HOOKS`: `rdmaTestHook(name)` in the server pauses once for `ms` (default 1500) when
   `/tmp/rdma_hook_<name>` exists, logs `TEST HOOK <name>` and deletes the file. Names:
   `before_open`, `before_init`, `before_txn_done`, `before_recp_durable`, `after_recp_durable`,
-  `before_forward`, `follower_forward` (redis) and `before_recp_open` (redisraft).
+  `before_forward`, `follower_forward`, `merge_hold` (redis) and `before_recp_open` (redisraft).
+  `merge_hold` (2026-11-11, S13) parks EVERY `backpatchPoolWorkerMain` worker on one shared
+  deadline -- off-main, so the event loop keeps running and `MGN_RECP_DURABLE` still commits
+  while the leader's merge applies nothing (`applied=0`; batch completion does not wait on
+  this pool, so it does not pin `merge_done==0`). A one-item hold does NOT work. `follower_forward` is the only *releasable* hook (a new leader's pull ends it early).
+  The 5-replica commit-point group Q1-Q4 lives in `crash/scenarios.env` and is run by
+  `experiments/2026-11-11_commit_point_5replica/run.sh` (needs `INVENTORY=inventory_5replica.ini`
+  and `SG4_HOSTS="redis3 redis4 redis5 ycsb1 ycsb0"`, or postcheck checks only 3 of the 5).
   `run_crash_scenario.sh` creates the files before the run and removes them after.
 - `SCEN_EXTRA_ARGS`: extra ansible flags for this scenario only (as C16).
 - Add it to `SUITE` in the experiment's `run.sh` if it belongs to the suite.

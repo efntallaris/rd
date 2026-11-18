@@ -705,14 +705,101 @@ def migrate_pairwise(a, pairs):
                 sys.exit(1)
 
 
+# Donor state machine, in order. A round's copy is over once it reaches BACKPATCH.
+_MIG_STATES = ["INIT", "PREP", "REGISTERING", "FLIPPING", "TRANSFER", "BACKPATCH", "DONE"]
+
+
+def _copied(st):
+    """True once the donor has finished copying this round (BACKPATCH or later)."""
+    return st in _MIG_STATES and _MIG_STATES.index(st) >= _MIG_STATES.index("BACKPATCH")
+
+
+def migrate_deep(a, pairs):
+    """Like pipelined, but a pair does NOT wait for its own previous round to commit:
+    the next transfer goes out as soon as the previous one has finished copying
+    (BACKPATCH). pipelined only overlapped a round's commit with ANOTHER pair's copy;
+    here it overlaps the same pair's next copy too, so the round period falls from
+    copy + wait-for-majority to roughly max(copy, chain replication).
+
+    That means two commit sessions are open on one recipient at once (two
+    MGN_RECP_TXN_START / tombstone ranges / WRITE_FLIPs in flight). Depth is capped at
+    --depth (default 2) per pair to bound that and the recipient's landing-pool use
+    (N_LANDING_POOLS = 8 in cluster_rdma.c).
+
+    Safety note on rdma-reshard-migrated: it is a per-donor watermark that
+    startLocalMigration reads then advances, and the orchestrator overwrites it with an
+    explicit offset before every dispatch. Gating on BACKPATCH keeps that write well
+    clear of the read-advance window, which happens at the very start of a round."""
+    depth = max(1, getattr(a, "depth", 2))
+    pending = []   # [round, pair, donor ip, migration id, first slot, last status]
+
+    def drain():
+        if not pending:
+            return True
+        final = poll({e[1]: (e[2], e[3], e[4]) for e in pending}, a.poll_timeout)
+        ok = True
+        for ri in sorted({e[0] for e in pending}):
+            mine = [e[1] for e in pending if e[0] == ri]
+            say("round %d: %s" % (ri, " ".join("%s=%s" % (p, final[p]) for p in mine)))
+            todo = [p for p in mine if final[p] != "DONE"]
+            if todo and not redrive(todo, ri, a.rounds):
+                ok = False
+        del pending[:]
+        return ok
+
+    def ready(p):
+        """True once p is under the depth cap and the newest transfer has finished copying."""
+        t0 = time.time()
+        while time.time() - t0 < 30:
+            for e in list(pending):
+                first = cli(e[2], e[1].donor.port, "RDMA", "MIGRATE-STATUS", e[3], t=2).split("\n", 1)[0]
+                if re.search(r"DONE", first):
+                    pending.remove(e)
+                elif re.search(r"FAILED", first) or not re.match(r"[A-Z]+$", first):
+                    return False
+                else:
+                    e[5] = first
+            if sum(1 for e in pending if e[1] is p) < depth and (not pending or _copied(pending[-1][5])):
+                return True
+            time.sleep(0.002)
+        return False
+
+    # PAIR-MAJOR: every round of one pair back to back, then the next pair. Round-major
+    # (what migrate_pipelined does) makes a pair's round 2 wait for the OTHER pairs'
+    # round 1 -- the opposite of the point. Measured 2026-11-18: an 8 s gap between a
+    # pair's own consecutive copies.
+    for p in pairs:
+        for ri in range(a.rounds):
+            if not ready(p) and not drain():
+                sys.exit(1)
+            lo, _, cnt = round_range(p, ri, a.rounds)
+            _, dip = p.donor.wait_leader()
+            cli(dip, p.donor.port, "CONFIG", "SET", "rdma-reshard-migrated", lo - p.lo)
+            ip, mid = dispatch(p, cnt)
+            if ip is None:
+                say("%s: round %d DISPATCH FAILED: %s" % (p, ri, mid))
+                if not drain() or not redrive([p], ri, a.rounds):
+                    sys.exit(1)
+            else:
+                pending.append([ri, p, ip, mid, lo, ""])
+        # finish this pair before the next, so the only overlap under test is a pair's
+        # own consecutive rounds, not a collision between two pairs' links.
+        if not drain():
+            sys.exit(1)
+    if not drain():
+        sys.exit(1)
+
+
 def cmd_migrate(a):
     groups, pairs = load(a.topology)
     if a.mode == "pipelined":
         migrate_pipelined(a, pairs)
+    elif a.mode == "deep":
+        migrate_deep(a, pairs)
     elif a.mode == "pairwise":
         migrate_pairwise(a, pairs)
     prev = None   # (pair, first slot, slot count) of the round dispatched last
-    for ri in range(a.rounds if a.mode not in ("pipelined", "pairwise") else 0):
+    for ri in range(a.rounds if a.mode not in ("pipelined", "deep", "pairwise") else 0):
         # The donor picks "the next N slots it owns after rdma-reshard-migrated" and
         # advances that counter itself, but only on the node that ran the round. Set
         # it on the current leader before every round, so a leader elected between
@@ -757,7 +844,8 @@ def main():
     ap.add_argument("--cli", default=CLI)
     ap.add_argument("--rounds", type=int, default=1)
     ap.add_argument("--warm-followers", choices=["yes", "no"], default="yes")
-    ap.add_argument("--mode", choices=["parallel", "sequential", "pipelined", "pairwise"], default="sequential")
+    ap.add_argument("--mode", choices=["parallel", "sequential", "pipelined", "deep", "pairwise"], default="sequential")
+    ap.add_argument("--depth", type=int, default=2, help="deep mode: rounds in flight per pair")
     ap.add_argument("--async-apply", default="no")
     ap.add_argument("--warm-skip", default="")
     ap.add_argument("--settle", type=int, default=10)
