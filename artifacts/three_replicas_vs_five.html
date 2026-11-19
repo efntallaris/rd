@@ -1,0 +1,213 @@
+<title>Three Replicas vs Five</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+/* Layout: single reading column, instrument panels breaking out to a wider measure. */
+:root{
+  --bg:#f6f7f8; --panel:#ffffff; --ink:#15191c; --muted:#5d666d; --line:#dde2e6;
+  --accent:#0f6f8c; --accent-soft:#e3f0f4; --bad:#b02a37; --good:#2f6b43; --warn:#9a6b17;
+  --f-sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0f1316; --panel:#161b1f; --ink:#e7ecef; --muted:#97a2a9; --line:#2a3238;
+  --accent:#4fb6d4; --accent-soft:#16323c; --bad:#e2707a; --good:#6fc08c; --warn:#d9ab57;
+  color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --bg:#0f1316; --panel:#161b1f; --ink:#e7ecef; --muted:#97a2a9; --line:#2a3238;
+  --accent:#4fb6d4; --accent-soft:#16323c; --bad:#e2707a; --good:#6fc08c; --warn:#d9ab57;
+  color-scheme:dark;}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-sans);line-height:1.6;margin:0}
+.wrap{max-width:60rem;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:3.5rem 5rem}
+h1{font-size:clamp(2rem,5vw,3rem);line-height:1.12;margin:0 0 .6rem;font-weight:700;letter-spacing:-.02em;text-wrap:balance}
+h2{font-size:1.35rem;margin:3.2rem 0 .9rem;font-weight:600;letter-spacing:-.01em;text-wrap:balance}
+h3{font-size:1rem;margin:1.8rem 0 .5rem;font-weight:600}
+p{margin:0 0 1rem;max-width:65ch}
+.lede{font-size:1.15rem;color:var(--muted);max-width:60ch;margin-bottom:2rem}
+.eyebrow{font-family:var(--f-mono);font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:var(--accent);margin:0 0 .8rem}
+code,.mono{font-family:var(--f-mono);font-size:.88em}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:1.4rem;margin:1.6rem 0}
+.tbl{width:100%;border-collapse:collapse;font-size:.92rem}
+.tbl th{text-align:left;font-family:var(--f-mono);font-size:.72rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:500;padding:0 .8rem .55rem 0;border-bottom:1px solid var(--line)}
+.tbl td{padding:.55rem .8rem .55rem 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.tbl tr:last-child td{border-bottom:none}
+.scroll{overflow-x:auto}
+.pass{color:var(--good);font-weight:600}
+.fail{color:var(--bad);font-weight:600}
+.n{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.grid{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr));margin:1.6rem 0}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:1rem 1.1rem;min-width:0}
+.stat .k{font-family:var(--f-mono);font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:.35rem}
+.stat .v{font-size:1.65rem;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.15}
+.stat .s{font-size:.82rem;color:var(--muted);margin-top:.2rem}
+figure{margin:1.8rem 0}
+figcaption{font-size:.85rem;color:var(--muted);margin-top:.7rem;max-width:62ch}
+svg{display:block;max-width:100%;height:auto}
+.fixlist{list-style:none;padding:0;margin:1.2rem 0;counter-reset:fx}
+.fixlist li{counter-increment:fx;border-left:2px solid var(--line);padding:.1rem 0 .9rem 1.1rem;margin-bottom:.3rem;position:relative}
+.fixlist li::before{content:counter(fx);position:absolute;left:-.72rem;top:.15rem;width:1.4rem;height:1.4rem;background:var(--accent-soft);color:var(--accent);border-radius:50%;font-family:var(--f-mono);font-size:.72rem;display:grid;place-items:center;font-weight:600}
+.fixlist b{display:block;margin-bottom:.15rem}
+.fixlist .where{font-family:var(--f-mono);font-size:.74rem;color:var(--muted)}
+.ev{font-family:var(--f-mono);font-size:.78rem;color:var(--muted);margin-top:.3rem}
+hr{border:0;border-top:1px solid var(--line);margin:3rem 0}
+.foot{font-size:.85rem;color:var(--muted);margin-top:3rem}
+</style>
+
+<div class="wrap">
+<p class="eyebrow">AqRaft · 3 → 6 scale-out · 2026-11-12</p>
+<h1>Three replicas passed. Five failed every time.</h1>
+<p class="lede">Widening one shard group from three replicas to five broke linearizability on a no-fault migration — about 30 of 200 keys per run. Replica count turned out not to be the cause.</p>
+
+<div class="grid">
+  <div class="stat"><div class="k">5 replicas, before</div><div class="v" style="color:var(--bad)">29–34</div><div class="s">violating keys per run, 5 of 5 runs</div></div>
+  <div class="stat"><div class="k">3 replicas, before</div><div class="v" style="color:var(--good)">0</div><div class="s">clean every run</div></div>
+  <div class="stat"><div class="k">After four fixes</div><div class="v" style="color:var(--good)">0</div><div class="s">40 runs, both topologies</div></div>
+</div>
+
+<h2>What the comparison isolated</h2>
+<p>Only <code>sg4</code> was widened: five members instead of three. <code>sg5</code> and <code>sg6</code> migrated in the same runs and stayed three wide, which made them a built-in control. Every violating key landed in sg4's slot range; the other two groups were always clean.</p>
+
+<figure>
+<svg viewBox="0 0 680 230" role="img" aria-label="Violating keys per healthy run: 5 replicas before fixes 29 to 34, everything else zero">
+  <g font-family="IBM Plex Mono, monospace" font-size="11" fill="var(--muted)">
+    <text x="0" y="14">violating keys / run</text>
+    <line x1="0" y1="170" x2="680" y2="170" stroke="var(--line)"/>
+    <text x="0" y="168" text-anchor="end"></text>
+    <g text-anchor="middle">
+      <text x="90" y="190">3 replicas</text><text x="90" y="204">before</text>
+      <text x="250" y="190">5 replicas</text><text x="250" y="204">before</text>
+      <text x="430" y="190">3 replicas</text><text x="430" y="204">after</text>
+      <text x="590" y="190">5 replicas</text><text x="590" y="204">after</text>
+    </g>
+  </g>
+  <g>
+    <rect x="70" y="166" width="40" height="4" fill="var(--good)"/>
+    <rect x="190" y="52" width="22" height="118" fill="var(--bad)"/>
+    <rect x="216" y="48" width="22" height="122" fill="var(--bad)"/>
+    <rect x="242" y="44" width="22" height="126" fill="var(--bad)"/>
+    <rect x="268" y="44" width="22" height="126" fill="var(--bad)"/>
+    <rect x="294" y="32" width="22" height="138" fill="var(--bad)"/>
+    <rect x="410" y="166" width="40" height="4" fill="var(--good)"/>
+    <rect x="570" y="166" width="40" height="4" fill="var(--good)"/>
+  </g>
+  <g font-family="IBM Plex Mono, monospace" font-size="11" fill="var(--ink)" text-anchor="middle">
+    <text x="201" y="44">29</text><text x="227" y="40">30</text><text x="253" y="36">31</text><text x="279" y="36">31</text><text x="305" y="24">34</text>
+    <text x="90" y="158">0</text><text x="430" y="158">0</text><text x="590" y="158">0</text>
+  </g>
+</svg>
+<figcaption>Each bar is one HEALTHY run, 200 keys checked by lincheck. Before the fixes, the five-replica arm failed every run; the three-replica arm never did.</figcaption>
+</figure>
+
+<h2>The actual cause</h2>
+<p>The recipient advertises its whole target slot range from the moment the cluster starts, but receives it one batch at a time. Between those two moments it is answering for data it does not have. Three separate defects lived in that gap.</p>
+
+<p>Five replicas make the replication chain four hops instead of two. That stretches each batch's handover and, with it, the window in which the defects can be hit.</p>
+
+<figure>
+<svg viewBox="0 0 680 250" role="img" aria-label="Exposure window per batch against violations, five replicas">
+  <g font-family="IBM Plex Mono, monospace" font-size="11" fill="var(--muted)">
+    <text x="0" y="14">exposure window before the batch is handed over</text>
+  </g>
+  <g>
+    <rect x="120" y="36" width="78" height="20" fill="var(--accent)" opacity=".75"/>
+    <rect x="120" y="76" width="150" height="20" fill="var(--accent)" opacity=".75"/>
+    <rect x="120" y="116" width="228" height="20" fill="var(--accent)" opacity=".75"/>
+    <rect x="120" y="156" width="300" height="20" fill="var(--accent)" opacity=".75"/>
+  </g>
+  <g font-family="IBM Plex Mono, monospace" font-size="12" fill="var(--ink)">
+    <text x="0" y="51">batch 1</text><text x="0" y="91">batch 2</text><text x="0" y="131">batch 3</text><text x="0" y="171">batch 4</text>
+    <text x="208" y="51">1.3 s</text><text x="280" y="91">2.5 s</text><text x="358" y="131">3.8 s</text><text x="430" y="171">5.0 s</text>
+  </g>
+  <g font-family="IBM Plex Mono, monospace" font-size="12" font-weight="600" text-anchor="end">
+    <text x="672" y="51" fill="var(--good)">0 violations</text>
+    <text x="672" y="91" fill="var(--bad)">4</text>
+    <text x="672" y="131" fill="var(--bad)">12</text>
+    <text x="672" y="171" fill="var(--bad)">14</text>
+  </g>
+  <line x1="120" y1="196" x2="420" y2="196" stroke="var(--line)"/>
+  <g font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--muted)">
+    <text x="120" y="212">0 s</text><text x="420" y="212" text-anchor="end">5 s after migration start</text>
+  </g>
+</svg>
+<figcaption>Within a single five-replica run: the later a batch is handed over, the longer its slots are exposed, and the more violations they produce. Batch 1, handed over almost immediately, never produced one. This is what showed that exposure time was the variable, not replica count.</figcaption>
+</figure>
+
+<h3>Handover pace, measured in the same run</h3>
+<div class="scroll"><table class="tbl">
+<tr><th>group</th><th>width</th><th>per batch</th><th>violations</th></tr>
+<tr><td class="mono">sg4</td><td class="n">5</td><td class="n">1.23 s</td><td class="fail">all of them</td></tr>
+<tr><td class="mono">sg5</td><td class="n">3</td><td class="n">0.70 s</td><td class="pass">0</td></tr>
+<tr><td class="mono">sg6</td><td class="n">3</td><td class="n">0.75 s</td><td class="pass">0</td></tr>
+</table></div>
+<p class="ev">Time from one <code>MGN_RECP_DURABLE</code> to the next, same run, same client, same workload.</p>
+
+<h2>Four defects</h2>
+<ol class="fixlist">
+<li><b>Deletes left no tombstone</b>
+<span class="where">redis/src/cluster_rdma.c · rdmaTombstoneAdd</span>
+<p>A delete on a slot whose batch had not started was never recorded, so the recipient's later <code>nil</code> was not authoritative and the client resolved the key from the donor's frozen copy. A deleted key came back to life.</p>
+<p class="ev">201 of 277 deletes landed in that gap · 30 → 5–9 violations</p></li>
+
+<li><b>Deletes answered wrongly</b>
+<span class="where">redis/src/cluster_rdma.c · rdmaKeyNeedsDonor</span>
+<p>A delete on an unreceived slot replied <code>0</code> — "key absent" — while the donor still held the current value. Now it replies TRYAGAIN until the range is handed over.</p>
+<p class="ev">5–9 → 0–1 violations</p></li>
+
+<li><b>Two live copies of the same key</b>
+<span class="where">redis/src/cluster_rdma.c · rdmaSlotNotHandedOver</span>
+<p>The recipient accepted writes for ranges the donor still owned, so both servers held a diverging copy. A client bouncing between them saw two consecutive deletes both reply <code>1</code> with no write in between.</p>
+<p class="ev">795 early writes per run · 0–1 → 0 violations</p></li>
+
+<li><b>Donor classification by hostname</b>
+<span class="where">ycsb_client · RedisClient.java — test harness, not the server</span>
+<p>sg4's extra members sit on hosts that also run donors, and the client matched on hostname alone, so a recipient endpoint tested as a donor and its <code>nil</code> was returned as an answer instead of being resolved. Only reachable once a failover moved sg4's leadership onto such a host.</p>
+<p class="ev">Predates the other three · the sole cause of the S1 crash-scenario failure</p></li>
+</ol>
+
+<h2>Validation</h2>
+<div class="scroll"><table class="tbl">
+<tr><th>suite</th><th>3 replicas</th><th>5 replicas</th></tr>
+<tr><td>HEALTHY, no fault</td><td class="pass">4/4 pass</td><td class="pass">4/4 pass</td></tr>
+<tr><td>Crash scenarios S1–S12</td><td class="pass">8/8 pass</td><td class="pass">8/8 pass</td></tr>
+<tr><td>Crash scenarios, debug counters removed</td><td class="pass">8/8 pass</td><td class="pass">8/8 pass</td></tr>
+</table></div>
+<p><b>40 runs, 0 violations.</b> The crash scenarios kill leaders mid-migration, which is where all three server fixes are stressed hardest. The counters-removed repeat confirms the instrumentation changed no decision.</p>
+
+<h2>What five replicas costs</h2>
+<p>Same cluster, same build, same workload; four HEALTHY runs per topology.</p>
+
+<div class="grid">
+  <div class="stat"><div class="k">Migration time</div><div class="v">+21.6%</div><div class="s">10.97 s vs 9.02 s</div></div>
+  <div class="stat"><div class="k">Throughput</div><div class="v">−2.5%</div><div class="s">120,197 vs 123,327 ops/s</div></div>
+  <div class="stat"><div class="k">Correctness</div><div class="v" style="color:var(--good)">equal</div><div class="s">0 violations either way</div></div>
+</div>
+
+<div class="scroll"><table class="tbl">
+<tr><th>metric</th><th>3 replicas</th><th>5 replicas</th><th>delta</th></tr>
+<tr><td>Migration window</td><td class="n">9.02 s</td><td class="n">10.97 s</td><td class="n">+21.6%</td></tr>
+<tr><td>Per-batch handover, sg4</td><td class="n">0.68 s</td><td class="n">1.23 s</td><td class="n">+81%</td></tr>
+<tr><td>YCSB throughput, per client</td><td class="n">123,327 ops/s</td><td class="n">120,197 ops/s</td><td class="n">−2.5%</td></tr>
+<tr><td>Linearizability client ops</td><td class="n">221,809</td><td class="n">207,674</td><td class="n">−6.4%</td></tr>
+<tr><td>Read latency, mean</td><td class="n">3,125 µs</td><td class="n">3,206 µs</td><td class="n">+2.6%</td></tr>
+<tr><td>Write latency, mean</td><td class="n">3,206 µs</td><td class="n">3,288 µs</td><td class="n">+2.6%</td></tr>
+<tr><td>Run time</td><td class="n">90.3 s</td><td class="n">90.3 s</td><td class="n">—</td></tr>
+</table></div>
+<p class="ev">Migration window is tight across runs: 9.00 / 9.03 / 9.03 against 10.93 / 10.99 / 10.94 / 11.01.</p>
+
+<p>The migration penalty is far larger than the serving penalty, and both follow from the chain:</p>
+<p class="mono" style="font-size:.84rem;color:var(--muted)">3 replicas &nbsp;redis3 → redis4 → redis5<br>5 replicas &nbsp;redis3 → redis4 → redis5 → redis0 → redis1</p>
+<p>Every batch's 1.4 GB walks that chain before <code>MGN_RECP_DURABLE</code>, so four batches at +0.55 s each account for the whole 1.95 s difference. Steady-state serving barely moves, because a write still commits on a majority — three of five instead of two of three — which costs little.</p>
+<p>Run time is identical because the workload is fixed-duration: the cost appears as fewer operations completed, not a longer run. The two throughput figures measure different things — YCSB spans the full 90 s, while the correctness client concentrates its work around the migration and so feels more of it.</p>
+<p>All of this predates the fixes and is unchanged by them: the five-replica migration took 11.12 s before and 10.97 s after. It is the price of the wider group, not a bug.</p>
+
+<hr>
+
+<h2>A note on method</h2>
+<p>Four mechanisms were proposed and discarded before the right one. Each was inferred from reading the code, and each died on contact with measurement: a shared client slot map cut violations from 31 to 25 but closed nothing; a widened admission gate fired 335 times and changed nothing; a first attempt at the handover gate made things worse, at 8 violations.</p>
+<p>What worked was instrumenting first. Recording which node served each read named the donor; recording which code branch answered named <code class="mono">donorfb:rflags=0</code>; recording where writes went showed both servers taking them. Each fix followed a measurement rather than a hypothesis.</p>
+<p class="ev">Violation counts ranged 29–34 on unmodified builds, so differences smaller than that are noise, not progress.</p>
+
+<p class="foot">Full diagnosis, raw histories and the patch: <span class="mono">experiments/2026-11-11_stale_read_src/</span></p>
+</div>

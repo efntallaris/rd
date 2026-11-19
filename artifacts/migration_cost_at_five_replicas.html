@@ -48,6 +48,7 @@ svg{display:block;max-width:100%;height:auto}
 .col svg{width:100%}
 .key{display:flex;gap:1.2rem;flex-wrap:wrap;font-family:var(--f-mono);font-size:.76rem;color:var(--muted);margin-top:.6rem}
 .key i{display:inline-block;width:.7rem;height:.7rem;border-radius:2px;margin-right:.35rem;vertical-align:-1px}
+.cap{font-size:.84rem;color:var(--muted);margin:.5rem 0 1.4rem}
 .note{font-family:var(--f-mono);font-size:.78rem;color:var(--muted);margin-top:.4rem}
 hr{border:0;border-top:1px solid var(--line);margin:3rem 0}
 .prov{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:1.1rem 1.2rem;font-size:.86rem;color:var(--muted)}
@@ -70,43 +71,147 @@ hr{border:0;border-top:1px solid var(--line);margin:3rem 0}
 
 <h2>Migration window</h2>
 <figure>
-<svg viewBox="0 0 660 184" role="img" aria-label="Migration duration by shard-group width: three replicas 9.02 seconds, five replicas 10.97 seconds, 1.95 seconds longer.">
-  <text transform="rotate(-90 12 70)" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--ink)"><tspan x="12" y="70">number of replicas</tspan><tspan x="12" y="80">in the shard group</tspan></text>
+<svg viewBox="0 0 660 212" role="img" aria-label="Whole migration duration, all three donor to recipient pairs: 9.09 seconds with a three-wide sg4, 10.94 with a five-wide sg4. The widened pair accounts for 2.73 and 4.91 seconds of that.">
+  <text transform="rotate(-90 12 76)" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--ink)"><tspan x="12" y="76">replicas in the</tspan><tspan x="12" y="86">widened group, sg4</tspan></text>
   <text x="44" y="53" font-family="IBM Plex Mono, monospace" font-size="11.5" fill="var(--ink)" text-anchor="end">3</text>
-  <text x="44" y="95" font-family="IBM Plex Mono, monospace" font-size="11.5" fill="var(--ink)" text-anchor="end">5</text>
-  <rect x="52" y="36" width="426.9" height="26" fill="var(--three)" opacity=".85"/>
-  <rect x="52" y="78" width="519.2" height="26" fill="var(--five)" opacity=".85"/>
-  <text x="484.9" y="54" font-family="IBM Plex Mono, monospace" font-size="12" font-weight="600" fill="var(--ink)">9.02 s</text>
-  <text x="577.2" y="96" font-family="IBM Plex Mono, monospace" font-size="12" font-weight="600" fill="var(--ink)">10.97 s</text>
-  <text x="482.9" y="118" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--five)">+1.95 s</text>
-  <line x1="52" y1="130" x2="620" y2="130" stroke="var(--muted)" stroke-width="1"/>
-  <line x1="52.0" y1="130" x2="52.0" y2="135" stroke="var(--muted)" stroke-width="1"/>
-  <text x="52.0" y="147" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ink)" text-anchor="middle">0</text>
-  <line x1="146.7" y1="130" x2="146.7" y2="135" stroke="var(--muted)" stroke-width="1"/>
-  <text x="146.7" y="147" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ink)" text-anchor="middle">2</text>
-  <line x1="241.3" y1="130" x2="241.3" y2="135" stroke="var(--muted)" stroke-width="1"/>
-  <text x="241.3" y="147" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ink)" text-anchor="middle">4</text>
-  <line x1="336.0" y1="130" x2="336.0" y2="135" stroke="var(--muted)" stroke-width="1"/>
-  <text x="336.0" y="147" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ink)" text-anchor="middle">6</text>
-  <line x1="430.7" y1="130" x2="430.7" y2="135" stroke="var(--muted)" stroke-width="1"/>
-  <text x="430.7" y="147" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ink)" text-anchor="middle">8</text>
-  <line x1="525.3" y1="130" x2="525.3" y2="135" stroke="var(--muted)" stroke-width="1"/>
-  <text x="525.3" y="147" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ink)" text-anchor="middle">10</text>
-  <line x1="620.0" y1="130" x2="620.0" y2="135" stroke="var(--muted)" stroke-width="1"/>
-  <text x="620.0" y="147" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ink)" text-anchor="middle">12</text>
-  <line x1="99.3" y1="130" x2="99.3" y2="133" stroke="var(--muted)" stroke-width=".8"/>
-  <line x1="194.0" y1="130" x2="194.0" y2="133" stroke="var(--muted)" stroke-width=".8"/>
-  <line x1="288.7" y1="130" x2="288.7" y2="133" stroke="var(--muted)" stroke-width=".8"/>
-  <line x1="383.3" y1="130" x2="383.3" y2="133" stroke="var(--muted)" stroke-width=".8"/>
-  <line x1="478.0" y1="130" x2="478.0" y2="133" stroke="var(--muted)" stroke-width=".8"/>
-  <line x1="572.7" y1="130" x2="572.7" y2="133" stroke="var(--muted)" stroke-width=".8"/>
-  <text x="336" y="170" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="var(--ink)" text-anchor="middle">migration duration (s)</text>
+  <rect x="52" y="36" width="430.3" height="26" fill="var(--three)" opacity=".85"/>
+  <line x1="181.2" y1="32" x2="181.2" y2="66" stroke="var(--ink)" stroke-width="1.2"/>
+  <text x="186.2" y="29" font-family="IBM Plex Mono, monospace" font-size="9" fill="var(--muted)">sg4 done, 2.73 s</text>
+  <text x="488.3" y="54" font-family="IBM Plex Mono, monospace" font-size="12" font-weight="600" fill="var(--ink)">9.09 s</text>
+  <text x="44" y="105" font-family="IBM Plex Mono, monospace" font-size="11.5" fill="var(--ink)" text-anchor="end">5</text>
+  <rect x="52" y="88" width="517.8" height="26" fill="var(--five)" opacity=".85"/>
+  <line x1="284.4" y1="84" x2="284.4" y2="118" stroke="var(--ink)" stroke-width="1.2"/>
+  <text x="289.4" y="81" font-family="IBM Plex Mono, monospace" font-size="9" fill="var(--muted)">sg4 done, 4.91 s</text>
+  <text x="575.8" y="106" font-family="IBM Plex Mono, monospace" font-size="12" font-weight="600" fill="var(--ink)">10.94 s</text>
+  <text x="289.4" y="134" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ink)">+2.18 s on sg4 — +1.85 s overall</text>
+  <line x1="52" y1="156" x2="620" y2="156" stroke="var(--muted)" stroke-width="1"/>
+  <line x1="52.0" y1="156" x2="52.0" y2="161" stroke="var(--muted)" stroke-width="1"/>
+  <text x="52.0" y="173" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ink)" text-anchor="middle">0</text>
+  <line x1="146.7" y1="156" x2="146.7" y2="161" stroke="var(--muted)" stroke-width="1"/>
+  <text x="146.7" y="173" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ink)" text-anchor="middle">2</text>
+  <line x1="241.3" y1="156" x2="241.3" y2="161" stroke="var(--muted)" stroke-width="1"/>
+  <text x="241.3" y="173" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ink)" text-anchor="middle">4</text>
+  <line x1="336.0" y1="156" x2="336.0" y2="161" stroke="var(--muted)" stroke-width="1"/>
+  <text x="336.0" y="173" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ink)" text-anchor="middle">6</text>
+  <line x1="430.7" y1="156" x2="430.7" y2="161" stroke="var(--muted)" stroke-width="1"/>
+  <text x="430.7" y="173" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ink)" text-anchor="middle">8</text>
+  <line x1="525.3" y1="156" x2="525.3" y2="161" stroke="var(--muted)" stroke-width="1"/>
+  <text x="525.3" y="173" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ink)" text-anchor="middle">10</text>
+  <line x1="620.0" y1="156" x2="620.0" y2="161" stroke="var(--muted)" stroke-width="1"/>
+  <text x="620.0" y="173" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ink)" text-anchor="middle">12</text>
+  <line x1="99.3" y1="156" x2="99.3" y2="159" stroke="var(--muted)" stroke-width=".8"/>
+  <line x1="194.0" y1="156" x2="194.0" y2="159" stroke="var(--muted)" stroke-width=".8"/>
+  <line x1="288.7" y1="156" x2="288.7" y2="159" stroke="var(--muted)" stroke-width=".8"/>
+  <line x1="383.3" y1="156" x2="383.3" y2="159" stroke="var(--muted)" stroke-width=".8"/>
+  <line x1="478.0" y1="156" x2="478.0" y2="159" stroke="var(--muted)" stroke-width=".8"/>
+  <line x1="572.7" y1="156" x2="572.7" y2="159" stroke="var(--muted)" stroke-width=".8"/>
+  <text x="336" y="196" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="var(--ink)" text-anchor="middle">whole migration, all three pairs (s)</text>
 </svg>
-<figcaption>First <code>TXN_START</code> to last <code>TXN_DONE</code>, whole migration, all three donor/recipient pairs. Five replicas take 1.95 s longer, noted under the bar.</figcaption>
+<figcaption>The <b>whole</b> migration: earliest <code>state=FLIPPING</code> on any donor to the last <code>DONE</code> on any donor, covering all three donor&rarr;recipient pairs. Only sg4 is widened; the pairs run one after another, and the rule marks where sg4’s own window closes. Mean of two runs each (3 rep 9.04/9.15 s, 5 rep 10.90/10.98 s). A batch counts as durable once a <b>majority</b> of the recipient group holds it and <code>MGN_RECP_DURABLE</code> commits through Raft — not once the whole chain has it.</figcaption>
 </figure>
 
 <p class="note">per run — 3 replicas: 9.00 / 9.03 / 9.03 · 5 replicas: 10.93 / 10.99 / 10.94 / 11.01</p>
 <p>The spread is under 0.1 s on either side, so the difference is not noise.</p>
+
+<h2>Which pair pays</h2>
+<p>The headline 9.0 s and 11.0 s are the <i>whole</i> migration: first pair starts to last pair finishes. The three donor&rarr;recipient pairs run one after another, not at the same time, and only sg4 is five wide.</p>
+<figure>
+<svg viewBox="0 0 660 222" role="img" aria-label="The three donor to recipient pairs migrate one after another. With a three-wide sg4 the pairs take 2.68, 2.99 and 3.21 seconds, ending at 9.04. With a five-wide sg4 the first pair takes 4.87 seconds while the other two are unchanged at 2.70 and 3.17, ending at 10.90.">
+  <text transform="rotate(-90 12 89)" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--ink)"><tspan x="12" y="89">replicas in the</tspan><tspan x="12" y="99">widened group, sg4</tspan></text>
+  <text x="44" y="65" font-family="IBM Plex Mono, monospace" font-size="11.5" fill="var(--ink)" text-anchor="end">3</text>
+  <rect x="52.0" y="44" width="127.0" height="34" fill="var(--three)" opacity=".85"/>
+  <text x="115.5" y="58" font-family="IBM Plex Mono, monospace" font-size="9" fill="#ffffff" text-anchor="middle">sg1→sg4</text>
+  <text x="115.5" y="71" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#ffffff" text-anchor="middle">2.68 s</text>
+  <rect x="182.2" y="44" width="141.6" height="34" fill="var(--three)" opacity=".85"/>
+  <text x="253.0" y="58" font-family="IBM Plex Mono, monospace" font-size="9" fill="#ffffff" text-anchor="middle">sg2→sg5</text>
+  <text x="253.0" y="71" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#ffffff" text-anchor="middle">2.99 s</text>
+  <rect x="328.1" y="44" width="151.8" height="34" fill="var(--three)" opacity=".85"/>
+  <text x="404.0" y="58" font-family="IBM Plex Mono, monospace" font-size="9" fill="#ffffff" text-anchor="middle">sg3→sg6</text>
+  <text x="404.0" y="71" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#ffffff" text-anchor="middle">3.21 s</text>
+  <text x="44" y="121" font-family="IBM Plex Mono, monospace" font-size="11.5" fill="var(--ink)" text-anchor="end">5</text>
+  <rect x="52.0" y="100" width="230.7" height="34" fill="var(--five)" opacity=".85"/>
+  <text x="167.3" y="114" font-family="IBM Plex Mono, monospace" font-size="9" fill="#ffffff" text-anchor="middle">sg1→sg4</text>
+  <text x="167.3" y="127" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#ffffff" text-anchor="middle">4.87 s</text>
+  <rect x="286.2" y="100" width="127.6" height="34" fill="var(--five)" opacity=".85"/>
+  <text x="350.0" y="114" font-family="IBM Plex Mono, monospace" font-size="9" fill="#ffffff" text-anchor="middle">sg2→sg5</text>
+  <text x="350.0" y="127" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#ffffff" text-anchor="middle">2.70 s</text>
+  <rect x="417.7" y="100" width="150.3" height="34" fill="var(--five)" opacity=".85"/>
+  <text x="492.8" y="114" font-family="IBM Plex Mono, monospace" font-size="9" fill="#ffffff" text-anchor="middle">sg3→sg6</text>
+  <text x="492.8" y="127" font-family="IBM Plex Mono, monospace" font-size="10.5" font-weight="600" fill="#ffffff" text-anchor="middle">3.17 s</text>
+  <rect x="52.0" y="44" width="127.0" height="34" fill="none" stroke="var(--ink)" stroke-width="1.3"/>
+  <rect x="52.0" y="100" width="230.7" height="34" fill="none" stroke="var(--ink)" stroke-width="1.3"/>
+  <text x="52" y="152" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ink)">boxed: the only pair that changes — 2.68 s → 4.87 s, +82%</text>
+  <line x1="52" y1="170" x2="620" y2="170" stroke="var(--muted)" stroke-width="1"/>
+  <line x1="52.0" y1="170" x2="52.0" y2="175" stroke="var(--muted)" stroke-width="1"/>
+  <text x="52.0" y="187" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ink)" text-anchor="middle">0</text>
+  <line x1="146.7" y1="170" x2="146.7" y2="175" stroke="var(--muted)" stroke-width="1"/>
+  <text x="146.7" y="187" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ink)" text-anchor="middle">2</text>
+  <line x1="241.3" y1="170" x2="241.3" y2="175" stroke="var(--muted)" stroke-width="1"/>
+  <text x="241.3" y="187" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ink)" text-anchor="middle">4</text>
+  <line x1="336.0" y1="170" x2="336.0" y2="175" stroke="var(--muted)" stroke-width="1"/>
+  <text x="336.0" y="187" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ink)" text-anchor="middle">6</text>
+  <line x1="430.7" y1="170" x2="430.7" y2="175" stroke="var(--muted)" stroke-width="1"/>
+  <text x="430.7" y="187" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ink)" text-anchor="middle">8</text>
+  <line x1="525.3" y1="170" x2="525.3" y2="175" stroke="var(--muted)" stroke-width="1"/>
+  <text x="525.3" y="187" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ink)" text-anchor="middle">10</text>
+  <line x1="620.0" y1="170" x2="620.0" y2="175" stroke="var(--muted)" stroke-width="1"/>
+  <text x="620.0" y="187" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ink)" text-anchor="middle">12</text>
+  <line x1="99.3" y1="170" x2="99.3" y2="173" stroke="var(--muted)" stroke-width=".8"/>
+  <line x1="194.0" y1="170" x2="194.0" y2="173" stroke="var(--muted)" stroke-width=".8"/>
+  <line x1="288.7" y1="170" x2="288.7" y2="173" stroke="var(--muted)" stroke-width=".8"/>
+  <line x1="383.3" y1="170" x2="383.3" y2="173" stroke="var(--muted)" stroke-width=".8"/>
+  <line x1="478.0" y1="170" x2="478.0" y2="173" stroke="var(--muted)" stroke-width=".8"/>
+  <line x1="572.7" y1="170" x2="572.7" y2="173" stroke="var(--muted)" stroke-width=".8"/>
+  <text x="336" y="210" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="var(--ink)" text-anchor="middle">time from the first ownership flip (s)</text>
+</svg>
+<figcaption>Read each row left to right as one migration. Every bar is one donor&rarr;recipient pair, from its first <code>state=FLIPPING</code> to its last <code>DONE</code>; the pairs run back to back with 70&#8211;90 ms between them, so the row ends when the last pair finishes. The two rows differ in one thing only: how wide sg4 is. sg2&rarr;sg5 and sg3&rarr;sg6 are three wide in both and barely move (2.99&rarr;2.70 s and 3.21&rarr;3.17 s). Measured on <span class="mono">A_REP3_400_r1</span> and <span class="mono">C_REP5_400_fixed_r1</span>; the pattern holds in every run of the matrix.</figcaption>
+</figure>
+<p><b>The group that was widened nearly doubles: 2.68 s to 4.87 s, +82%.</b> sg2&rarr;sg5 and sg3&rarr;sg6 are three wide in both topologies and do not move. Because the pairs are serialized, sg4&rsquo;s extra 2.2 s lands directly on the total, which is why the overall figure rises only 20% &mdash; the wide group&rsquo;s cost is diluted by two unchanged pairs queued behind it.</p>
+<p>So which number to quote depends on the claim. <b>+82% on that group&rsquo;s own migration</b> is the statement about replication width. <b>+20% overall</b> is a property of this particular 3&rarr;6 topology, where one group of three was widened; widen all three and the overall penalty would approach the per-group one.</p>
+
+<h2>Why one more node costs a whole hop</h2>
+<p>Five replicas need the leader plus two followers where three need the leader plus one &mdash; one extra node. That reads cheap. It is not, because the chain is <b>store and forward</b>: the leader does not fan out to every follower, each node relays to the next, and a follower must hold the whole 1.43 GB batch before it can pass it on.</p>
+<figure>
+<svg viewBox="0 0 660 236" role="img" aria-label="One batch, hop by hop. The donor sends for 0.505 seconds; the leader relays to F1 while still receiving, so F1 holds the batch 0.13 seconds later. F1 must hold the whole batch before relaying, so F1 to F2 costs a full 0.546 seconds. Three replicas commit at F1 after 0.63 seconds; five replicas need F2 and commit after 1.18 seconds.">
+  <text transform="rotate(-90 12 100)" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="9.5" fill="var(--ink)"><tspan x="12" y="100">replicas in the</tspan><tspan x="12" y="110">widened group, sg4</tspan></text>
+  <text x="54" y="66" font-family="IBM Plex Mono, monospace" font-size="11.5" fill="var(--ink)" text-anchor="end">3</text>
+  <rect x="62.0" y="48" width="113.0" height="28" fill="var(--three)" opacity=".85"/>
+  <rect x="175.0" y="48" width="28.0" height="28" fill="var(--three)" opacity=".30" stroke="var(--three)" stroke-width="1" stroke-dasharray="2.5 2"/>
+  <rect x="202.9" y="48" width="122.1" height="28" fill="var(--three)" opacity=".22"/>
+  <line x1="202.9" y1="41" x2="202.9" y2="83" stroke="var(--ink)" stroke-width="1.6"/>
+  <text x="208.9" y="94" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" fill="var(--ink)">majority at F1 — commit 0.63 s · batch every 0.68 s</text>
+  <text x="54" y="130" font-family="IBM Plex Mono, monospace" font-size="11.5" fill="var(--ink)" text-anchor="end">5</text>
+  <rect x="62.0" y="112" width="113.0" height="28" fill="var(--five)" opacity=".85"/>
+  <rect x="175.0" y="112" width="28.0" height="28" fill="var(--five)" opacity=".30" stroke="var(--five)" stroke-width="1" stroke-dasharray="2.5 2"/>
+  <rect x="202.9" y="112" width="122.1" height="28" fill="var(--five)" opacity=".85"/>
+  <rect x="325.0" y="112" width="127.5" height="28" fill="var(--five)" opacity=".22"/>
+  <rect x="452.5" y="112" width="117.2" height="28" fill="var(--five)" opacity=".22"/>
+  <line x1="324.8" y1="105" x2="324.8" y2="147" stroke="var(--ink)" stroke-width="1.6"/>
+  <text x="330.8" y="158" font-family="IBM Plex Mono, monospace" font-size="9.5" font-weight="600" fill="var(--ink)">majority at F2 — commit 1.18 s · batch every 1.23 s</text>
+  <text x="118.5" y="40" font-family="IBM Plex Mono, monospace" font-size="9" fill="var(--muted)" text-anchor="middle">donor → leader</text>
+  <text x="188.9" y="40" font-family="IBM Plex Mono, monospace" font-size="9" fill="var(--muted)" text-anchor="middle">→ F1</text>
+  <text x="264.0" y="40" font-family="IBM Plex Mono, monospace" font-size="9" fill="var(--muted)" text-anchor="middle">F1 → F2</text>
+  <text x="188.9" y="29" font-family="IBM Plex Mono, monospace" font-size="8.5" fill="var(--muted)" text-anchor="middle">0.13 s</text>
+  <text x="447.4" y="104" font-family="IBM Plex Mono, monospace" font-size="9" fill="var(--muted)" text-anchor="middle">F2 → F3 → F4, after the commit</text>
+  <line x1="62" y1="186" x2="610" y2="186" stroke="var(--muted)" stroke-width="1"/>
+  <line x1="62.0" y1="186" x2="62.0" y2="191" stroke="var(--muted)" stroke-width="1"/>
+  <text x="62.0" y="203" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ink)" text-anchor="middle">0.0</text>
+  <line x1="173.8" y1="186" x2="173.8" y2="191" stroke="var(--muted)" stroke-width="1"/>
+  <text x="173.8" y="203" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ink)" text-anchor="middle">0.5</text>
+  <line x1="285.7" y1="186" x2="285.7" y2="191" stroke="var(--muted)" stroke-width="1"/>
+  <text x="285.7" y="203" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ink)" text-anchor="middle">1.0</text>
+  <line x1="397.5" y1="186" x2="397.5" y2="191" stroke="var(--muted)" stroke-width="1"/>
+  <text x="397.5" y="203" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ink)" text-anchor="middle">1.5</text>
+  <line x1="509.3" y1="186" x2="509.3" y2="191" stroke="var(--muted)" stroke-width="1"/>
+  <text x="509.3" y="203" font-family="IBM Plex Mono, monospace" font-size="10" fill="var(--ink)" text-anchor="middle">2.0</text>
+  <text x="336" y="226" font-family="IBM Plex Mono, monospace" font-size="10.5" fill="var(--ink)" text-anchor="middle">time from the donor starting to send one 1.43 GB batch (s)</text>
+</svg>
+<figcaption>Batch 1 of 4, measured from the donor and follower logs of <span class="mono">A_REP3_400_r1</span> and <span class="mono">C_REP5_400_fixed_r1</span>. Faint segments are relays that happen but that the commit does not wait for.</figcaption>
+</figure>
+<p><b>The first hop is nearly free; the second is not.</b> The leader forwards to F1 <i>while</i> it is still receiving from the donor &mdash; the &ldquo;(overlap)&rdquo; in the donor&rsquo;s log line &mdash; so F1 holds the batch just 0.13 s after the donor stops sending. F1 cannot do the same: it must receive all 1.43 GB before relaying, so F1&rarr;F2 costs a full transfer, 0.546 s at ~2.6 GB/s, which is 21 Gb/s and saturates the 25 Gb link.</p>
+<p>Majority commit decides how deep down that chain the donor has to wait. Three replicas stop at F1, 0.13 s. Five stop at F2, 0.67 s. F3 and F4 keep relaying afterwards, off the critical path.</p>
+<p>The arithmetic closes: <b>+0.546 s per batch</b> (1.226 against 0.680), one un-overlapped hop, <b>&times; 4 batches = +2.18 s</b> on sg4&rsquo;s pair against the +2.19 s measured. The whole migration rises +1.86 s rather than +2.18 s only because sg2&rarr;sg5 and sg3&rarr;sg6 happened to run 0.33 s faster in that run.</p>
+<p>Two things follow. The penalty scales with <b>batch size</b>, so more, smaller rounds would shrink the un-overlapped hop in proportion. And if followers relayed cut-through the way the leader does, rather than storing the batch first, most of this hop would disappear.</p>
 
 <h2>Where the time goes</h2>
 <p>Entirely in the chain walk. Each batch's 1.4 GB must reach a majority before <code>MGN_RECP_DURABLE</code>, and five replicas make that four hops instead of two.</p>
@@ -140,7 +245,7 @@ hr{border:0;border-top:1px solid var(--line);margin:3rem 0}
     <text x="560" y="148">per batch · 1.8×</text>
   </g>
   <g font-family="IBM Plex Mono, monospace" font-size="10.5" fill="var(--muted)">
-    <text x="0" y="178">4 batches × +0.55 s = +2.2 s on sg4, which is the whole migration difference (sg5 and sg6 run concurrently, unchanged)</text>
+    <text x="0" y="178">4 batches × +0.55 s = +2.2 s on sg4 — the whole migration difference (sg5 and sg6 run after it, unchanged)</text>
   </g>
 </svg>
 <figcaption>Measured as the gap between consecutive <code>MGN_RECP_DURABLE</code> entries on sg4's leader, within the same run.</figcaption>
@@ -254,6 +359,31 @@ hr{border:0;border-top:1px solid var(--line);margin:3rem 0}
 <tr><td>Settles</td><td class="n">~290 kops/s · 2.7 ms</td><td class="n">~285 kops/s · 2.8 ms</td><td class="n flat">−1.4%</td></tr>
 </table></div>
 <p>The cost of the wider group is not lost throughput or added latency — both settle at the same level. It is that the gain arrives about three seconds later, the same lag the migration window measures.</p>
+
+<h2>Validation: five arms, two reps each</h2>
+<p class="note"><b>Added 2026-11-13.</b> Everything above rests on <i>one</i> run per topology. A matrix of five arms &times; two reps was run to check it, doubling the client threads in two of them. It passed lincheck 10/10 &mdash; and it overturns three claims made above.</p>
+<table class="tbl">
+<thead><tr><th>arm</th><th class="n">migration</th><th class="n">before</th><th class="n">after</th><th class="n">read, after</th></tr></thead>
+<tbody>
+<tr><td>3 replicas, 400 thr</td><td class="n">9.09 s</td><td class="n">155,310</td><td class="n">295,783</td><td class="n">2.68 ms</td></tr>
+<tr><td>5 replicas, 400 thr, <i>broken</i> preconnect</td><td class="n">10.99 s</td><td class="n">155,178</td><td class="n">285,706</td><td class="n">2.76 ms</td></tr>
+<tr><td>5 replicas, 400 thr, fixed preconnect</td><td class="n">10.94 s</td><td class="n">157,202</td><td class="n">286,415</td><td class="n">2.77 ms</td></tr>
+<tr><td>3 replicas, 800 thr</td><td class="n">9.44 s</td><td class="n">162,762</td><td class="n">296,257</td><td class="n">5.37 ms</td></tr>
+<tr><td>5 replicas, 800 thr, fixed preconnect</td><td class="n">11.50 s</td><td class="n">162,962</td><td class="n">292,245</td><td class="n">5.44 ms</td></tr>
+</tbody></table>
+<p class="cap">Throughput in aggregate ops/s over both clients, mean of two runs. HEALTHY, no faults.</p>
+
+<h3>The pre-migration gap does not reproduce</h3>
+<p>All three 400-thread arms land between 155,178 and 157,202 ops/s before the migration &mdash; a spread of 1.3%. The &minus;6.0% gap reported above is simply not there. It was not the replica count, not co-location, not the load generators, and <b>not the preconnect bug either</b>: the arm with the broken list matches the three-replica arm to within 0.1%. That hypothesis is dead too. The gap was variance between two single runs, which is exactly what a pair of runs with no error bars cannot tell you.</p>
+
+<h3>More client load does not raise throughput</h3>
+<p>Doubling the threads from 400 to 800 per client leaves throughput flat &mdash; 295,783 against 296,257 after the migration with three replicas &mdash; while read latency doubles, 2.68 ms to 5.37 ms. That is a closed loop against a saturated service: twice the offered concurrency, the same completions, twice the wait. <b>The clients were never the bottleneck.</b></p>
+
+<h3>What the bottleneck actually is</h3>
+<p>Per-process accounting finds it. On redis0 the three redis instances peak at 183%, 98% and 99% of a core, two of them pegged at a full core. Redis serves from a single-threaded event loop, so an instance at 99% is saturated however idle the host looks. Three such instances are three cores of twenty &mdash; about 15%, which is precisely the host figure reported above. <b>The earlier claim that nothing was saturated was an artefact of reading per-host CPU for a single-threaded service.</b></p>
+
+<h3>What survives</h3>
+<p>The migration cost: 9.09 s against 10.94 s at 400 threads and 9.44 s against 11.50 s at 800, a consistent +20% to +22% for the wider group. And a small steady-state deficit that the single-run pair missed entirely &mdash; 295,783 against 286,415 ops/s after the migration at 400 threads, &minus;3.2%, narrowing to &minus;1.4% at 800. Two reps and a 9k spread in one arm make that suggestive rather than settled, but it is no longer the clean &ldquo;no difference&rdquo; reported above.</p>
 
 <h2>Before, during and after migration</h2>
 <p>The whole-run bars below average three different regimes together. Split at the migration boundaries, the cost sits entirely in the first two:</p>
@@ -426,7 +556,7 @@ hr{border:0;border-top:1px solid var(--line);margin:3rem 0}
 <figcaption>Mean busy time (100 &minus; <span class="mono">%idle</span>, all cores) from <span class="mono">mpstat</span> on all eight hosts, sampled once per second and averaged over each phase. Every host has 20 cores. Donors sg1&#8211;sg3 run on redis0&#8211;redis2; recipients sg4&#8211;sg6 on redis3&#8211;redis5, with sg4's two extra members placed on redis0 and redis1. ycsb0 and ycsb1 are pure load generators in both topologies.</figcaption>
 </figure>
 <p>Three things to read off it. <b>The donors are identical before the migration</b> &mdash; redis0 at 12.7% in both runs, redis1 at 12.1% in both &mdash; while sg4's leader redis3 idles at 0.2&#8211;0.3%. The two extra sg4 members are inert until the migration starts, so they cannot be what costs the donors 6% throughput in that phase.</p>
-<p><b>Nothing is saturated.</b> The busiest host in either run reaches 25% of its 20 cores. Throughput here is set by closed-loop latency across 800 client threads rather than by any server running out of capacity, which is why throughput and latency are two views of one measurement throughout this page.</p>
+<p><b>No host is saturated</b> — the busiest reaches 25% of its 20 cores. That reads as spare capacity, and the validation matrix above shows it is not: redis serves from a single-threaded event loop, and per-process accounting finds individual instances pegged at a full core while the host sits at 15%. Per-host CPU is the wrong instrument for a single-threaded service.</p>
 <p><b>The load generators are not asymmetric either.</b> ycsb0 and ycsb1 sit at 15.8% and 12.9% before the migration with three replicas against 13.8% and 11.8% with five, and at 25.7% and 23.6% afterwards against 25.5% and 24.5%. The three-replica clients are, if anything, slightly <i>busier</i> before the migration, which is what you would expect of clients pushing 157k ops/s rather than 148k: client CPU tracks the throughput it achieved, so it is a consequence of the gap and not its cause.</p><p>So the CPU traces rule out the servers and the clients alike, and leave no on-host explanation for the pre-migration gap. The leading candidate is now a harness bug rather than anything measured here &mdash; see below.</p>
 
 <h2>Throughput, whole run</h2>
@@ -524,7 +654,7 @@ hr{border:0;border-top:1px solid var(--line);margin:3rem 0}
 <div class="prov">
 <dl>
 <dt>Build</dt><dd>final, four fixes, debug counters removed</dd>
-<dt>Runs</dt><dd>lincheck: 4 HEALTHY per topology. Throughput and latency: <b>one run per topology</b>, same cluster, back to back — no between-run error bars</dd>
+<dt>Runs</dt><dd>main comparison: one HEALTHY run per topology. Validation matrix (2026-11-13): 5 arms × 2 reps, lincheck 10/10 PASS — <span class="mono">experiments/2026-11-13_client_confound/</span></dd>
 <dt>Workload</dt><dd><span class="mono">workloada_lin_quick_uniform</span> · 400 threads × 2 YCSB clients · 90 s</dd>
 <dt>Topology</dt><dd>3 → 6 scale-out, pairwise; only <span class="mono">sg4</span> widened, <span class="mono">sg5</span>/<span class="mono">sg6</span> stay 3-wide</dd>
 <dt>Source</dt><dd><span class="mono">experiments/2026-11-11_stale_read_src/</span></dd>
