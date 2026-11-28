@@ -16,7 +16,7 @@ for arm in N1 N2 N3 N4 W1 W2 W3 W4; do
   vals=""; verd="PASS"
   for r in 1 2 3; do
     f="data/${arm}_r${r}/arm.txt"; [ -f "$f" ] || continue
-    v=$(grep -aoE 'COLD-EXCLUDED[^[]*: *[0-9.]+s' "$f" | grep -oE '[0-9.]+' | head -1)
+    v=$(grep -aoE 'COLD-EXCLUDED[^[]*:[[:space:]]*[0-9.]+s' "$f" | grep -oE '[0-9.]+s' | grep -oE '[0-9.]+' | head -1)
     [ -n "$v" ] && vals="$vals $v"
     grep -aq "OVERALL: PASS" "$f" || verd="FAIL"
   done
