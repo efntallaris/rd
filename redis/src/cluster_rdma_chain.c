@@ -196,6 +196,11 @@ typedef struct rdmaLeaderChainState {
  * by src_mig_id. */
 typedef struct rdmaFollowerChainState {
     long long src_mig_id;
+    /* AqRaft cut-through PROTOTYPE: blocks already relayed to the successor by
+     * partial CHAIN-FORWARDEDs. The final (non-PARTIAL) CHAIN-FORWARDED compares
+     * this against its n_slots; when the chunks already covered the round it must
+     * not relay the batch a second time, only ack the majority and apply. */
+    int fwd_partial_slots;
     int chain_position;        /* 1 .. n */
     int is_tail;
     /* Incoming: where my predecessor RDMA-WRITEs into. */
@@ -559,6 +564,17 @@ typedef struct chainWorkItem {
      * drains it. NULL when not applicable. */
     int *slots;
     int n_slots;
+    /* AqRaft cut-through PROTOTYPE (rdma-chain-cut-through-slots > 0). A partial
+     * forward carries one chunk of a round, so its blocks do NOT start at block 0
+     * of the successor's landing pool: base_idx is the chunk's first block index
+     * within the batch, and the writes land at (base_idx + i) * BLOCK. partial=1
+     * means "relay these and say nothing else" -- no majority ack, no apply, no
+     * recipe. apply_only=1 means the relay already happened chunk by chunk, so the
+     * worker must skip the RDMA writes and the RPC and only let the generic
+     * deferred_apply dispatch below the switch run. */
+    int base_idx;
+    int partial;
+    int apply_only;
     /* AqRaft Stage 2: when non-NULL, OPEN_SUCC_QP reuses this existing QP to
      * the successor instead of create+connect (the successor's rdmamig_server
      * singleton can't accept a 2nd connect). The worker still registers this
@@ -583,6 +599,8 @@ typedef struct chainWorkItem {
 } chainWorkItem;
 
 static void chainSpawnApply(void *job);
+static int chainSendPartialOn(redisContext *ctx, long long sess,
+                              const int *slots, int n_slots, int base_idx);
 static int chainFwdWriteBegin(long long sess);
 static void chainFwdWriteEnd(long long sess);
 
@@ -731,9 +749,19 @@ static void chainWorkerHandleOpenSuccQp(chainWorkItem *item) {
  * wait_send is blocking. On success, sends "RDMA CHAIN-FORWARDED <sess> <len>"
  * to the successor over TCP so it knows its pool now has fresh bytes. */
 static void chainWorkerHandleForward(chainWorkItem *item) {
+    /* AqRaft cut-through PROTOTYPE: the relay already went out chunk by chunk, so
+     * there is nothing to write and nothing to announce. Returning here still lets
+     * the generic deferred_apply dispatch below the switch run the apply, which is
+     * the only reason this item exists. */
+    if (item->apply_only) {
+        serverLog(LL_NOTICE,
+            "CHAIN worker: sess=%lld apply-only (relay already sent as %d chunk blocks)",
+            item->src_mig_id, item->n_slots);
+        return;
+    }
     serverLog(LL_NOTICE,
-        "CHAIN worker: forward sess=%lld length=%zu ENTRY",
-        item->src_mig_id, item->length);
+        "CHAIN worker: forward sess=%lld length=%zu base=%d partial=%d ENTRY",
+        item->src_mig_id, item->length, item->base_idx, item->partial);
     /* Snapshot follower state under the state mutex. */
     pthread_mutex_lock(&g_chain_state_mu);
     rdmaFollowerChainState *st = findFollowerState(item->src_mig_id);
@@ -779,9 +807,29 @@ static void chainWorkerHandleForward(chainWorkItem *item) {
         sdsfree(succ_host);
         return;
     }
+    /* AqRaft cut-through PROTOTYPE. K > 0 makes this relay announce each chunk as
+     * it lands instead of staying silent until the whole round is written, so the
+     * successor's own hop starts one chunk in rather than one round in. Only the
+     * ASYNC TAIL moves: the majority hop is leader -> F1 (already cut-through) plus
+     * F1 -> F2, and F1 learns of the round from the leader's single notice, which
+     * this does not touch. A partial item never re-chunks. */
+    int cut_k = (!item->partial && server.rdma_chain_cut_through_slots > 0)
+                ? server.rdma_chain_cut_through_slots : 0;
+    redisContext *cut_ctx = NULL;
+    int cut_base = 0;
+    if (cut_k > 0 && cut_k < n_slots_local) {
+        cut_ctx = chainConnect(succ_host, succ_port);
+        if (cut_ctx == NULL || cut_ctx->err) {
+            if (cut_ctx) { redisFree(cut_ctx); cut_ctx = NULL; }
+            serverLog(LL_WARNING, "CHAIN cut-through: sess=%lld no control connection to "
+                      "%s:%d — falling back to store-and-forward",
+                      item->src_mig_id, succ_host, succ_port);
+        }
+    }
     for (int i = 0; i < n_slots_local; i++) {
-        char *l_addr = (char *) local_pool + (size_t) i * RDMAMIG_BLOCK_SIZE_BYTES;
-        uint64_t r_addr = remote_addr + (uint64_t) i * RDMAMIG_BLOCK_SIZE_BYTES;
+        int blk = item->base_idx + i;
+        char *l_addr = (char *) local_pool + (size_t) blk * RDMAMIG_BLOCK_SIZE_BYTES;
+        uint64_t r_addr = remote_addr + (uint64_t) blk * RDMAMIG_BLOCK_SIZE_BYTES;
         if (rdmamig_client_post_write(local_buf, l_addr,
                                       r_addr, remote_rkey,
                                       RDMAMIG_BLOCK_SIZE_BYTES) != 0) {
@@ -790,6 +838,7 @@ static void chainWorkerHandleForward(chainWorkItem *item) {
                 "CHAIN worker: forward sess=%lld post_write failed slot_idx=%d",
                 item->src_mig_id, i);
             chainFwdWriteEnd(item->src_mig_id);
+            if (cut_ctx) redisFree(cut_ctx);
             sdsfree(succ_host);
             return;
         }
@@ -799,11 +848,44 @@ static void chainWorkerHandleForward(chainWorkItem *item) {
                 "CHAIN worker: forward sess=%lld wait_send failed slot_idx=%d",
                 item->src_mig_id, i);
             chainFwdWriteEnd(item->src_mig_id);
+            if (cut_ctx) redisFree(cut_ctx);
             sdsfree(succ_host);
             return;
         }
+        /* Chunk boundary: these blocks are in the successor's pool now. Tell it so
+         * it can start its own hop. The last chunk is deliberately NOT announced
+         * here -- the final full notice below covers it and also carries the ack
+         * and the apply, so announcing it twice would relay it twice. */
+        if (cut_ctx != NULL && (i + 1) % cut_k == 0 && (i + 1) < n_slots_local) {
+            int n_chunk = (i + 1) - cut_base;
+            if (chainSendPartialOn(cut_ctx, item->src_mig_id, item->slots + cut_base,
+                                   n_chunk, item->base_idx + cut_base) != C_OK) {
+                redisFree(cut_ctx); cut_ctx = NULL;   /* fall back to one final notice */
+            } else {
+                cut_base = i + 1;
+            }
+        }
     }
     chainFwdWriteEnd(item->src_mig_id);
+    if (cut_ctx) { redisFree(cut_ctx); cut_ctx = NULL; }
+    /* A partial item has nothing further to do: no majority ack, no apply, no
+     * recipe. Its successor was told by the PARTIAL notice its own relay emits. */
+    if (item->partial) {
+        serverLog(LL_NOTICE,
+            "CHAIN worker: sess=%lld relayed chunk base=%d n=%d -> %s",
+            item->src_mig_id, item->base_idx, n_slots_local, succ_host);
+        sdsfree(succ_host);
+        return;
+    }
+    if (cut_base > 0) {
+        pthread_mutex_lock(&g_chain_state_mu);
+        rdmaFollowerChainState *cs = findFollowerState(item->src_mig_id);
+        if (cs != NULL) cs->fwd_partial_slots += cut_base;
+        pthread_mutex_unlock(&g_chain_state_mu);
+        serverLog(LL_NOTICE,
+            "CHAIN cut-through: sess=%lld announced %d of %d blocks as chunks",
+            item->src_mig_id, cut_base, n_slots_local);
+    }
     serverLog(LL_NOTICE,
         "CHAIN worker: forward sess=%lld wrote %zu bytes (%d × 2 MiB WRs) → %s",
         item->src_mig_id, item->length, n_slots_local, succ_host);
@@ -1030,6 +1112,48 @@ static int chainClaimTarget(redisContext *ctx, long long sess, int attempt) {
     if (r != NULL && r->type == REDIS_REPLY_INTEGER) out = (int) r->integer;
     if (r) freeReplyObject(r);
     return out;
+}
+
+/* AqRaft cut-through PROTOTYPE: tell the successor that ONE CHUNK of the round is
+ * in its landing pool, so it can begin its own hop now instead of when the whole
+ * round lands. Same command as the full notice with a PARTIAL trailer, which keeps
+ * the command table untouched (RDMA CHAIN-FORWARDED is arity -4 and already parses
+ * an optional trailer for RECIPE).
+ *
+ *   RDMA CHAIN-FORWARDED <sess> <n> <slot_0..n-1> PARTIAL <base_idx>
+ *
+ * Deliberately fire-and-check: a failed chunk notice is not fatal, because the
+ * final non-PARTIAL notice still carries the whole slot list and the successor
+ * falls back to relaying the batch itself. */
+static int chainSendPartialOn(redisContext *ctx, long long sess,
+                              const int *slots, int n_slots, int base_idx) {
+    int argc = 6 + n_slots;
+    const char **argv = zmalloc((size_t) argc * sizeof(*argv));
+    size_t *argvlen = zmalloc((size_t) argc * sizeof(*argvlen));
+    char (*nums)[24] = zmalloc((size_t) (n_slots > 0 ? n_slots : 1) * sizeof(*nums));
+    char sess_arg[32], n_arg[16], base_arg[16];
+    int a = 0;
+    argv[a] = "RDMA";            argvlen[a++] = 4;
+    argv[a] = "CHAIN-FORWARDED"; argvlen[a++] = 15;
+    argvlen[a] = (size_t) snprintf(sess_arg, sizeof(sess_arg), "%lld", sess); argv[a++] = sess_arg;
+    argvlen[a] = (size_t) snprintf(n_arg, sizeof(n_arg), "%d", n_slots);      argv[a++] = n_arg;
+    for (int i = 0; i < n_slots; i++) {
+        argvlen[a] = (size_t) snprintf(nums[i], 24, "%d", slots[i]);
+        argv[a++] = nums[i];
+    }
+    argv[a] = "PARTIAL"; argvlen[a++] = 7;
+    argvlen[a] = (size_t) snprintf(base_arg, sizeof(base_arg), "%d", base_idx); argv[a++] = base_arg;
+    redisReply *r = redisCommandArgv(ctx, argc, argv, argvlen);
+    int ok = (r != NULL && r->type != REDIS_REPLY_ERROR);
+    if (r == NULL)
+        serverLog(LL_WARNING, "CHAIN cut-through: sess=%lld PARTIAL base=%d failed: %s",
+                  sess, base_idx, ctx->errstr);
+    else if (r->type == REDIS_REPLY_ERROR)
+        serverLog(LL_WARNING, "CHAIN cut-through: sess=%lld PARTIAL base=%d refused: %s",
+                  sess, base_idx, r->str);
+    if (r) freeReplyObject(r);
+    zfree(argv); zfree(argvlen); zfree(nums);
+    return ok ? C_OK : C_ERR;
 }
 
 /* Send CHAIN-FORWARDED (+ recipe when attempt >= 0) on an open connection. */
@@ -2240,8 +2364,22 @@ void rdmaChainForwardedCommand(client *c) {
     /* Optional trailer: RECIPE <attempt> <k> (<host> <port>)*k — the followers
      * after this one, in order (see "Chain recipes"). */
     int has_recipe = 0, attempt = 0, n_recipe = 0;
+    /* AqRaft cut-through PROTOTYPE trailer: PARTIAL <base_idx>. These n_slots are
+     * ONE CHUNK of a round that is still being relayed, sitting at block base_idx
+     * of this node's landing pool. Relay them onward and nothing else -- the
+     * majority ack, the apply and the recipe all belong to the final full notice,
+     * which the predecessor still sends. */
+    int is_partial = 0, partial_base = 0;
     int rbase = 4 + n_slots;
-    if (c->argc > rbase) {
+    if (c->argc == rbase + 2 && strcasecmp(c->argv[rbase]->ptr, "PARTIAL") == 0) {
+        long long pb = -1;
+        if (getLongLongFromObject(c->argv[rbase + 1], &pb) != C_OK ||
+            pb < 0 || pb > CLUSTER_SLOTS) {
+            addReplyError(c, "CHAIN-FORWARDED: bad PARTIAL base");
+            return;
+        }
+        is_partial = 1; partial_base = (int) pb;
+    } else if (c->argc > rbase) {
         long long a = -1, k = -1;
         if (c->argc < rbase + 3 || strcasecmp(c->argv[rbase]->ptr, "RECIPE") != 0 ||
             getLongLongFromObject(c->argv[rbase + 1], &a) != C_OK ||
@@ -2289,6 +2427,35 @@ void rdmaChainForwardedCommand(client *c) {
         return;
     }
     int is_tail = st->is_tail;
+    if (is_partial) {
+        /* One chunk of a round that is still arriving. Relay it now so our own
+         * successor starts a chunk in rather than a round in; the predecessor's
+         * final full notice is what acks the majority and triggers the apply. The
+         * tail has nobody to relay to, so for it a chunk notice is a no-op. */
+        if (is_tail) {
+            pthread_mutex_unlock(&g_chain_state_mu);
+            if (slots) zfree(slots);
+            addReply(c, shared.ok);
+            return;
+        }
+        ensureChainWorker();
+        chainWorkItem *pit = zcalloc(sizeof(*pit));
+        pit->kind = CHAIN_WORK_FORWARD;
+        pit->src_mig_id = src_mig_id;
+        pit->length = length;
+        pit->slots = slots;          /* worker takes ownership */
+        pit->n_slots = n_slots;
+        pit->base_idx = partial_base;
+        pit->partial = 1;
+        slots = NULL;
+        pthread_mutex_unlock(&g_chain_state_mu);
+        chainWorkPush(pit);
+        serverLog(LL_NOTICE,
+            "RDMA CHAIN-FORWARDED: sess=%lld PARTIAL base=%d n_slots=%d — relay enqueued",
+            src_mig_id, partial_base, n_slots);
+        addReply(c, shared.ok);
+        return;
+    }
     if (has_recipe) {
         /* Each attempt is handled once; an older attempt's token is stale (the
          * leader has re-issued the recipe since). */
@@ -2413,10 +2580,25 @@ void rdmaChainForwardedCommand(client *c) {
     /* Non-tail followers ALSO forward down the chain so the tail eventually
      * receives the data (full durability still converges to all followers;
      * the majority ack above just unblocks the leader earlier). */
+    /* AqRaft cut-through PROTOTYPE: when the chunks already covered this round the
+     * relay is done, so the item that follows must only carry the apply. Read the
+     * counter under the state lock and clear it, because the session is reused
+     * round after round. */
+    int already_relayed = 0;
+    {
+        pthread_mutex_lock(&g_chain_state_mu);
+        rdmaFollowerChainState *fs2 = findFollowerState(src_mig_id);
+        if (fs2 != NULL && fs2->fwd_partial_slots > 0) {
+            already_relayed = (fs2->fwd_partial_slots >= n_slots);
+            fs2->fwd_partial_slots = 0;
+        }
+        pthread_mutex_unlock(&g_chain_state_mu);
+    }
     if (!is_tail) {
         ensureChainWorker();
         chainWorkItem *item = zcalloc(sizeof(*item));
         item->kind = CHAIN_WORK_FORWARD;
+        item->apply_only = already_relayed;
         item->src_mig_id = src_mig_id;
         item->length = length;
         item->slots = slots;  /* worker takes ownership */

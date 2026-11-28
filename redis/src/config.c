@@ -3141,6 +3141,7 @@ standardConfig static_configs[] = {
     createBoolConfig("cluster-rdma-landing-barrier", NULL, MODIFIABLE_CONFIG, server.rdma_landing_barrier, 1, NULL, NULL),
     createBoolConfig("cluster-rdma-transfer-overlap", NULL, MODIFIABLE_CONFIG, server.rdma_transfer_overlap, 1, NULL, NULL),
     createIntConfig("cluster-rdma-transfer-chunk-slots", NULL, MODIFIABLE_CONFIG, 1, 16384, server.rdma_transfer_chunk_slots, 32, INTEGER_CONFIG, NULL, NULL),
+    createIntConfig("rdma-chain-cut-through-slots", NULL, MODIFIABLE_CONFIG, 0, 16384, server.rdma_chain_cut_through_slots, 0, INTEGER_CONFIG, NULL, NULL), /* AqRaft PROTOTYPE: slots per partial CHAIN-FORWARDED while a FOLLOWER relays; its successor then starts its own hop one chunk in rather than one round in. 0 = off = store-and-forward. Does not change the leader -> F1 hop, which is already cut-through, so the commit path is untouched and only the async tail moves. */
     createIntConfig("cluster-rdma-merge-keys-per-tick", NULL, MODIFIABLE_CONFIG, 1, 1048576, server.rdma_merge_keys_per_tick, 512, INTEGER_CONFIG, NULL, NULL),
     createIntConfig("rdma-warm-reg-batch", NULL, MODIFIABLE_CONFIG, 0, 1000000, server.rdma_warm_reg_batch, 0, INTEGER_CONFIG, NULL, NULL), /* AqRaft: throttle MIGRATE-WARM live-block registration: batch size (0 = off) */
     createIntConfig("rdma-warm-reg-pause-us", NULL, MODIFIABLE_CONFIG, 0, 10000000, server.rdma_warm_reg_pause_us, 0, INTEGER_CONFIG, NULL, NULL), /* AqRaft: pause between warm registration batches */

@@ -70,6 +70,10 @@
           {% if 'custom' in (redis_variant | default('custom')) %}--rdma-chain-followers "{{ sg.nodes | rejectattr('host', 'equalto', inventory_hostname) | map(attribute='host') | map('regex_replace', '^(.+)$', '\1:' + sg.port|string) | join(' ') }}" \
           --rdma-chain-pool-bytes 67108864 \
           --rdma-backpatch-pool-size {{ rdma_backpatch_pool_size | default(3) }} \
+          {# AqRaft cut-through PROTOTYPE: slots per partial CHAIN-FORWARDED a FOLLOWER
+             emits while relaying, so its successor starts its own hop one chunk in
+             rather than one round in. 0 = off = the shipped store-and-forward relay. #}
+          --rdma-chain-cut-through-slots {{ rdma_chain_cut_through_slots | default(0) }} \
           --rdma-chain-pipeline {{ rdma_chain_pipeline | default('no') }} \
           --rdma-chain-xsession {{ rdma_chain_xsession | default('no') }} \
           --rdma-async-apply {{ rdma_async_apply | default('no') }} \

@@ -2251,6 +2251,16 @@ struct redisServer {
                                        conf template also defaults it to yes). */
     int rdma_transfer_chunk_slots;  /* Aqueduct: K = slots per DONE-SLOTS-CHUNK RPC.
                                        Only consulted when rdma_transfer_overlap=1. */
+    int rdma_chain_cut_through_slots; /* AqRaft PROTOTYPE: K = slots per partial
+                                       CHAIN-FORWARDED a follower emits while relaying,
+                                       so its successor can start its own hop after one
+                                       chunk instead of after the whole round. 0 = off
+                                       (store-and-forward, the shipped behaviour).
+                                       Measured motivation: the leader already relays
+                                       cut-through (hop 1 starts one chunk into the donor
+                                       copy), but every follower waits for all 683 slots,
+                                       so an n-hop chain costs n x 0.507 s instead of
+                                       0.507 + (n-1) x 0.126 s. */
     int rdma_naive_durability;      /* EXPERIMENT (paper baseline): when on, chainPendingTick
                                        fires MGN_RECP_DURABLE on the 5s CHAIN_PENDING_TIMEOUT_MS
                                        deadline even without a real CHAIN-ACK (the pre-Part-A

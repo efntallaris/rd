@@ -91,9 +91,19 @@ arm_args() {
     W2) echo "$BASE -e @$SC/topology_spread5_all.yml -e ycsb_preconnect=$PRE_A5 -e scaleout_depth=2" ;;
     W3) echo "$BASE -e @$SC/topology_spread5_all.yml -e ycsb_preconnect=$PRE_A5 -e scaleout_depth=3" ;;
     W4) echo "$BASE -e @$SC/topology_spread5_all.yml -e ycsb_preconnect=$PRE_A5 -e scaleout_depth=4" ;;
+    # CUT-THROUGH PROTOTYPE A/B, all three groups at five nodes (the widest chain, so
+    # the most hops to shorten). CP*/CD* are pairwise/deep; the 0 arms run the NEW
+    # binary with the flag OFF and must reproduce A5 15.16 s and E5 9.07 s -- that is
+    # the check that the change is inert when disabled, before any claim about the 1
+    # arms. K=171 matches rdma_transfer_chunk_slots, so a chunk notice lines up with a
+    # donor chunk.
+    CP0) echo "$BASE -e @$SC/topology_spread5_all.yml -e ycsb_preconnect=$PRE_A5 -e rdma_chain_cut_through_slots=0" ;;
+    CP1) echo "$BASE -e @$SC/topology_spread5_all.yml -e ycsb_preconnect=$PRE_A5 -e rdma_chain_cut_through_slots=171" ;;
+    CD0) echo "$BASE -e @$SC/topology_spread5_all.yml -e ycsb_preconnect=$PRE_A5 -e scaleout_depth=3 -e rdma_chain_cut_through_slots=0" ;;
+    CD1) echo "$BASE -e @$SC/topology_spread5_all.yml -e ycsb_preconnect=$PRE_A5 -e scaleout_depth=3 -e rdma_chain_cut_through_slots=171" ;;
   esac
 }
-arm_mode() { case "$1" in D*|E*|N*|W*) echo deep ;; *) echo pairwise ;; esac; }
+arm_mode() { case "$1" in CD*) echo deep ;; CP*) echo pairwise ;; D*|E*|N*|W*) echo deep ;; *) echo pairwise ;; esac; }
 
 # ONE campaign at a time. run_all_lin.sh's lock only refuses a holder whose name lacks
 # "lincheck", so a second lincheck campaign would overwrite this one's lock and both would
