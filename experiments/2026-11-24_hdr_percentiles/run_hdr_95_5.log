@@ -1,0 +1,25 @@
+[hdr] cluster free at 2026-11-25T01:14:23Z  workload=workloadb_lin_quick_uniform  out=data_95_5
+
+########## HDR R3: 01:14:23 ##########
+[hdr] args=-e raft_election_timeout=500 -e @/users/entall/rd/ansible/experiments/custom_scaleout_3to6/topology_spread3.yml -e ycsb_preconnect=10.10.1.4:8000,10.10.1.5:8000,10.10.1.6:8000,10.10.1.7:8001,10.10.1.8:8001,10.10.1.9:8001,10.10.1.10:8002,10.10.1.4:8002,10.10.1.5:8002 -e scaleout_depth=2 -e ycsb_measurementtype=timeseries+hdrhistogram -e ycsb_hdr_percentiles=50,90,95,99,99.9,99.99 -e ycsb_hdr_fileoutput=true
+[setup 01:14:28] cluster ready (redis, redisraft, ycsb, workloads, lincheck present and built from the current source)
+---- R3 ----
+[hdr]   arm=R3 rc=0
+[hdr]   args=-e raft_election_timeout=500 -e @/users/entall/rd/ansible/experiments/custom_scaleout_3to6/topology_spread3.yml -e ycsb_preconnect=10.10.1.4:8000,10.10.1.5:8000,10.10.1.6:8000,10.10.1.7:8001,10.10.1.8:8001,10.10.1.9:8001,10.10.1.10:8002,10.10.1.4:8002,10.10.1.5:8002 -e scaleout_depth=2 -e ycsb_measurementtype=timeseries+hdrhistogram -e ycsb_hdr_percentiles=50,90,95,99,99.9,99.99 -e ycsb_hdr_fileoutput=true
+[hdr]   [lin 01:21:21] OVERALL: PASS (lincheck rc=0, postcheck rc=0)
+[hdr]     COLD-EXCLUDED  (sg1 FLIPPING -> last donor DONE) :   6.95s   [18:18:27.055 -> 18:18:34.002]
+[hdr]     FULL           (first TXN_START -> last TXN_DONE):   6.96s   [18:18:27.038 -> 18:18:33.999]
+[hdr]   percentile lines=36   hdr interval logs=6
+
+########## HDR NR: 01:21:22 ##########
+[hdr] args=-e raft_election_timeout=500 -e @/users/entall/rd/ansible/experiments/custom_scaleout_3to6/topology_norepl.yml -e ycsb_preconnect=10.10.1.4:8000,10.10.1.7:8001,10.10.1.10:8002 -e scaleout_depth=2 -e ycsb_measurementtype=timeseries+hdrhistogram -e ycsb_hdr_percentiles=50,90,95,99,99.9,99.99 -e ycsb_hdr_fileoutput=true
+[setup 01:21:32] cluster ready (redis, redisraft, ycsb, workloads, lincheck present and built from the current source)
+---- NR ----
+[hdr]   arm=NR rc=0
+[hdr]   args=-e raft_election_timeout=500 -e @/users/entall/rd/ansible/experiments/custom_scaleout_3to6/topology_norepl.yml -e ycsb_preconnect=10.10.1.4:8000,10.10.1.7:8001,10.10.1.10:8002 -e scaleout_depth=2 -e ycsb_measurementtype=timeseries+hdrhistogram -e ycsb_hdr_percentiles=50,90,95,99,99.9,99.99 -e ycsb_hdr_fileoutput=true
+[hdr]   [lin 01:27:30] OVERALL: PASS (lincheck rc=0, postcheck rc=0)
+[hdr]     COLD-EXCLUDED  (sg1 FLIPPING -> last donor DONE) :   6.86s   [18:24:43.373 -> 18:24:50.231]
+[hdr]     FULL           (first TXN_START -> last TXN_DONE):   6.73s   [18:24:43.348 -> 18:24:50.073]
+[hdr]   percentile lines=36   hdr interval logs=6
+
+[hdr] finished 2026-11-25T01:27:31Z

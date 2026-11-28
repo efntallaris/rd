@@ -1,0 +1,104 @@
+# 3 -> 6 scale-out, ALL THREE recipient groups at FIVE nodes (2026-11-27).
+#
+# WHY. topology_spread5.yml widens only sg4, so a run pays the extra chain hop on pair A
+# and runs pairs B and C at three nodes -- the 2026-11-27 reps measured sg4 at 2.74 ->
+# 4.89 s while sg5 and sg6 were unchanged to within 0.01 s. This file widens all three, so
+# every pair pays it and the end-to-end penalty is the real cost of a 5-wide cluster
+# rather than of one 5-wide group.
+#
+# PLACEMENT CONSTRAINT. Ports are per GROUP: sg1/sg4 both 8000, sg2/sg5 both 8001,
+# sg3/sg6 both 8002, and a host cannot run two instances on one port. The donors occupy
+# all three ports on redis0/1/2, so EVERY recipient node must live on redis3..redis9 --
+# 15 instances on 7 hosts. A host can hold at most one per port, i.e. 3, and 15 = 3 + 6x2,
+# so exactly one host runs three and the rest run two. That is the same per-host maximum
+# as topology_spread{3,5}.yml, so env.sh's RDMA memory guard is unchanged.
+#
+#   sg4  r3 -> r4 -> r5 -> r6 -> r7      port 8000
+#   sg5  r8 -> r9 -> r3 -> r4 -> r5      port 8001
+#   sg6  r6 -> r7 -> r8 -> r9 -> r3      port 8002
+#
+#   per host: r3 3, r4 2, r5 2, r6 2, r7 2, r8 2, r9 2   (all seven used)
+#
+# LINK-DISJOINT, verified by experiments/2026-11-19_link_disjoint/check_disjoint.py. The
+# first chain tried -- sg5 starting at r5 and sg6 at r7, i.e. each chain beginning where
+# the previous one ended -- FAILED both pair switches: sg4's tail hops r5->r6 and r6->r7
+# are exactly sg5's first two, so the same directed link carried two transfers at once.
+# Starting each chain away from the previous one's tail fixes it:
+#   sg4->sg5 switch   5->6 6->7 | 1->8 8->9      no repeated sender or receiver
+#   sg5->sg6 switch   3->4 4->5 | 2->6 6->7
+#
+# MAJORITY. Five nodes commit at 3/5, so the critical chain is leader -> F1 -> F2 and the
+# asynchronous tail is F2 -> F3 -> F4. Each hop is a full store-and-forward transfer of a
+# round (~0.5 s measured), so widening costs one extra hop on each side.
+#
+# ycsb_preconnect MUST be overridden: env.sh hardcodes nine endpoints on redis3-5.
+# See experiments/2026-11-27_3vs5_reps/run_all5.sh (PRE_A5).
+scaleout_slots_per_source: 2730
+
+raft_election_timeout: 1000
+raft_request_timeout: 100
+
+redisraft_shardgroups:
+  - id: sg1
+    role: donor
+    recipient: sg4
+    port: 8000
+    rdma_port: 17777
+    slot_config: "0:5460"
+    nodes:
+      - {host: redis0, raft_id: 1}
+      - {host: redis1, raft_id: 2}
+      - {host: redis2, raft_id: 3}
+  - id: sg2
+    role: donor
+    recipient: sg5
+    port: 8001
+    rdma_port: 17778
+    slot_config: "5461:10921"
+    nodes:
+      - {host: redis1, raft_id: 1}
+      - {host: redis2, raft_id: 2}
+      - {host: redis0, raft_id: 3}
+  - id: sg3
+    role: donor
+    recipient: sg6
+    port: 8002
+    rdma_port: 17779
+    slot_config: "10922:16383"
+    nodes:
+      - {host: redis2, raft_id: 1}
+      - {host: redis0, raft_id: 2}
+      - {host: redis1, raft_id: 3}
+  - id: sg4
+    role: recipient
+    port: 8000
+    rdma_port: 17777
+    slot_config: "0:2729"
+    nodes:
+      - {host: redis3, raft_id: 1}
+      - {host: redis4, raft_id: 2}
+      - {host: redis5, raft_id: 3}
+      - {host: redis6, raft_id: 4}
+      - {host: redis7, raft_id: 5}
+  - id: sg5
+    role: recipient
+    port: 8001
+    rdma_port: 17778
+    slot_config: "5461:8190"
+    nodes:
+      - {host: redis8, raft_id: 1}
+      - {host: redis9, raft_id: 2}
+      - {host: redis3, raft_id: 3}
+      - {host: redis4, raft_id: 4}
+      - {host: redis5, raft_id: 5}
+  - id: sg6
+    role: recipient
+    port: 8002
+    rdma_port: 17779
+    slot_config: "10922:13651"
+    nodes:
+      - {host: redis6, raft_id: 1}
+      - {host: redis7, raft_id: 2}
+      - {host: redis8, raft_id: 3}
+      - {host: redis9, raft_id: 4}
+      - {host: redis3, raft_id: 5}

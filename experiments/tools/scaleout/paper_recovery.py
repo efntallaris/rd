@@ -76,23 +76,49 @@ PAIR = sys.argv[4] if len(sys.argv) > 4 else (
     next((r["pair"] for r in allr if r["reship"] or not r["ok"]), None)
     or (GROUP_PAIR.get(dead[0][0]) if dead else None) or "A")
 rounds = [r for r in allr if r["pair"] == PAIR]
-num, k, lost_k = [], 0, None                # round numbers: a lost round and its re-ship share one
-for r in rounds:
-    if r["reship"] and r["ok"]:
-        if lost_k is None:   # the lost round never started copying (donor died before): count it here
-            k += 1; lost_k = k
-        num.append(lost_k)
-    else:
-        k += 1; num.append(k)
-        if not r["ok"]:
-            lost_k = k
+# Round numbers. AqRaft 2026-11-20: number each bar by the SLOT RANGE it moves, so a round and
+# its re-ship share a number because they move the same slots -- not because of where they fall in
+# arrival order.
+#
+# The previous rule walked the rounds in order and had every re-ship reuse a single `lost_k`. Two
+# ways that went wrong, both visible in the 2026-11-20 suite:
+#   - `lost_k` is one scalar, so when a scenario re-ships twice BOTH re-ships took the first lost
+#     round's number. S10 (rounds 1,2, re-ship of 1, round 3, round 4) came out as 1,2,1,1,3.
+#   - "reship" only means the id is in the 8e17+ space, which the donor also uses for a round the
+#     orchestrator's re-drive dispatched fresh. Such a round never was lost, so giving it a lost
+#     round's number is wrong twice over: S12's round 3 was drawn as "1" and its round 4 as "3".
+# S11 happened to come out right under the old rule, which is why this went unnoticed.
+#
+# `lo` is the round's first slot, written by recovery_breakdown.py. Rank the distinct values: the
+# migration walks the pair's range in ascending chunks, so rank+1 IS the round number. Fall back to
+# the old counter for a JSON written before `lo` existed.
+_los = sorted({r["lo"] for r in rounds if r.get("lo") is not None})
+if _los and all(r.get("lo") is not None for r in rounds):
+    num = [_los.index(r["lo"]) + 1 for r in rounds]
+else:
+    num, k, lost_k = [], 0, None
+    for r in rounds:
+        if r["reship"] and r["ok"]:
+            if lost_k is None:   # the lost round never started copying (donor died before)
+                k += 1; lost_k = k
+            num.append(lost_k)
+        else:
+            k += 1; num.append(k)
+            if not r["ok"]:
+                lost_k = k
 # what the refetch found: where the round the crash interrupted was afterwards (a note on the
 # Recipient recovery row, so the reader sees whether the round came from a replica or the donor)
 RF = (d.get("refetch") or {}).get(PAIR)
 RF_NOTE = None
 if RF:
     k0_ = kills[0]
-    rn = next((n for r, n in zip(rounds, num) if not r["ok"]), None) or next(
+    # AqRaft 2026-11-20: name the round the recovery actually re-shipped, not merely the
+    # first one that failed to commit. A kill under deep leaves SEVERAL rounds uncommitted
+    # -- in S1 both round 1 and round 2 -- and taking the first made the note read "no live
+    # replica has round 1 -> donor resends" while the bar beneath it, the one actually
+    # resent, was round 2. The re-ship entry carries the right number by construction.
+    rn = next((n for r, n in zip(rounds, num) if r["reship"] and r["ok"]), None) or next(
+        (n for r, n in zip(rounds, num) if not r["ok"]), None) or next(
         (n for r, n in zip(rounds, num) if r["copy"][0] < k0_ and (r.get("done") or 1e9) > k0_), None) or 1
     ARW = r"$\rightarrow$"
     kind = RF["kind"]
@@ -167,6 +193,11 @@ for _r in rounds:
     for _z in sorted(_r.get("idx_done") or [], key=lambda q: q["t"]):
         if _z["host"] not in IDXREP_HOSTS:
             IDXREP_HOSTS.append(_z["host"])
+# SHOW_IDXREP=0: drop the per-replica "Replica index update" row. Emptying the host list is
+# enough -- the layout below leaves the lane out when it is empty, and both of the row's drawing
+# blocks are already guarded by it (AqRaft 2026-11-20).
+if _os.environ.get("SHOW_IDXREP", "1") in ("0", "no", ""):
+    IDXREP_HOSTS = []
 IDXREP_H = max(1.0, 0.40 * len(IDXREP_HOSTS)) if IDXREP_HOSTS else 0.0
 
 layout = [("donor", "Donor", 1.0), ("recip", "Recipient", 1.0), ("rec", "Recipient\nrecovery" if COMPACT else "Recipient recovery", REC_H),
@@ -177,7 +208,27 @@ layout = [("donor", "Donor", 1.0), ("recip", "Recipient", 1.0), ("rec", "Recipie
           ("idxrep", "Replica index\nupdate" if COMPACT else "Replica index update", IDXREP_H)]
 if not IDXREP_HOSTS:
     layout = [t for t in layout if t[0] != "idxrep"]
+# SHOW_CHAIN=0: drop the two chain rows. For a run with NO REPLICATION
+# (topology_norepl.yml, one node per shardgroup) there is no F1 and no F2, so these lanes
+# have nothing to draw and an empty lane reads as missing data rather than as an absent
+# phase. Not automatic on empty: in a REPLICATED run an empty chain lane is a finding
+# (S12's async lane after the crash), and silently dropping the row would hide it.
+if _os.environ.get("SHOW_CHAIN", "1") in ("0", "no", ""):
+    layout = [t for t in layout if t[0] not in ("repl", "async")]
+# AqRaft 2026-11-20: SHOW_REC=0 drops the Recipient-recovery row. Its contents (the refetch
+# and the chain rebuild) are short boxes whose meaning lives in the text beside them rather
+# than in their length, so the row costs a lane's height to say what a sentence can.
+if _os.environ.get("SHOW_REC", "1") in ("0", "no", ""):
+    layout = [t for t in layout if t[0] != "rec"]
 RECIP_HOSTS, DONOR_HOSTS = ("redis3", "redis4", "redis5"), ("redis0", "redis1", "redis2")
+# Placements other than the baseline put recipient groups on other hosts (spread3: sg5 on
+# redis6-8, sg6 on redis9; norepl: sg4/sg5/sg6 on redis3/redis6/redis9). Anything elected
+# leader of a recipient group is a recipient host, so a fault there is drawn in the
+# Recipient row instead of the Donor one. Additive, so the baseline hosts above are
+# unchanged for every existing figure.
+RECIP_HOSTS = tuple(RECIP_HOSTS) + tuple(
+    sorted({h for g, h, _t in d.get("leaders", []) if g in ("sg4", "sg5", "sg6")}
+           - set(RECIP_HOSTS)))
 side_of = lambda h: "recip" if h in RECIP_HOSTS else "donor"
 faults = d.get("faults", [])
 side_items = {"recip": [], "donor": []}   # (start, end, kind, label)
@@ -227,11 +278,23 @@ TOTAL = top
 Y = {k: TOTAL - v for k, v in Y.items()}
 edges = [(TOTAL - b, TOTAL - a) for a, b in edges]
 LEG_IN = 0.0   # legend band above the top panel (in); 0 since 2026-11-11 -- no legend, see below
+# SHOW_YCSB=0: the phase timeline alone, with no YCSB throughput panel under it. The panel's
+# height is given back to the figure rather than left blank, and the time axis moves up to the
+# phase panel (AqRaft 2026-11-20).
+SHOW_YCSB = _os.environ.get("SHOW_YCSB", "1") not in ("0", "no", "")
+_YC_H = 0.8 if COMPACT else 0.75
 HEIGHT = (0.95 if COMPACT else 0.9) + 0.33 * TOTAL + (0.25 if COMPACT else 0.2) + LEG_IN
+if not SHOW_YCSB:
+    HEIGHT -= _YC_H
 H = 0.56
 
-fig, (ax, ay) = plt.subplots(2, 1, figsize=(WIDTH, HEIGHT), sharex=True,
-                             gridspec_kw={"height_ratios": [0.33 * TOTAL + 0.15, 0.8 if COMPACT else 0.75]})
+if SHOW_YCSB:
+    fig, (ax, ay) = plt.subplots(2, 1, figsize=(WIDTH, HEIGHT), sharex=True,
+                                 gridspec_kw={"height_ratios": [0.33 * TOTAL + 0.15, _YC_H]})
+else:
+    fig, ax = plt.subplots(1, 1, figsize=(WIDTH, HEIGHT))
+    ay = None
+PANELS_ = (ax, ay) if SHOW_YCSB else (ax,)
 x0 = min(-0.8 if COMPACT else -1.0, pair_start - 0.1)
 x1 = max(pair_end + (0.25 if COMPACT else 0.7), max(kills) + 4.0,   # >= 4 s after the crash: comparable figures
          max([b + 0.5 for it in side_items.values() for a, b, k, lab in it if b is not None] or [0]))
@@ -274,7 +337,8 @@ _BARS = []
 _CUR_ROUND = [None]
 
 
-def bar(y, a, b, fill, txt="", txtcol=INK, h=H, hatch=None, edge=None, lw=0.0, z=2, fs=None, ls=0.85):
+def bar(y, a, b, fill, txt="", txtcol=INK, h=H, hatch=None, edge=None, lw=0.0, z=2, fs=None, ls=0.85,
+        ha="center"):
     """A box from a to b (s) on row y: slightly rounded corners, and a hair of white on each side
     so boxes that touch stay apart."""
     g = GAP_X if (b - a) > 3 * GAP_X else 0.0
@@ -288,7 +352,11 @@ def bar(y, a, b, fill, txt="", txtcol=INK, h=H, hatch=None, edge=None, lw=0.0, z
                                 edgecolor=edge if edge else (MUTED if hatch else fill),
                                 linewidth=lw if (edge or hatch) else 0))
     if txt:
-        ax.text((a + b) / 2, y, txt, ha="center", va="center", fontsize=fs or FS, color=txtcol, zorder=z + 1,
+        # ha="left" pins the label to the bar's START instead of its middle. A bar another round
+        # is drawn over (the held forward in S10) has a centred label landing where that round's
+        # own label sits; at one-column width the two collide (AqRaft 2026-11-20).
+        _tx = (a + b) / 2 if ha == "center" else a + 0.035 / IN_PER_S
+        ax.text(_tx, y, txt, ha=ha, va="center", fontsize=fs or FS, color=txtcol, zorder=z + 1,
                 linespacing=ls)
 
 
@@ -379,7 +447,7 @@ for it in sorted(rec):
             ln.append(it); break
     else:
         lanes.append([it])
-if lanes:
+if lanes and "rec" in Y:
     n_l, rh = len(lanes), REC_H
     lane_h = rh / max(2, n_l)
     for li, ln in enumerate(lanes):
@@ -403,18 +471,26 @@ if RF_SHORT and COMPACT:      # column figure: no room beside the refetch bar --
             dl = "%.2f s" % (b - a)
             e = b + text_w(dl, FS) / IN_PER_S + 0.16      # past the bar and a label beside it
             nx = max(nx, e)
+    # keep it inside the frame: at one-column width this note runs past the right edge
+    # (AqRaft 2026-11-20)
+    _rw = max(text_w(_l, FS - 1.0) for _l in RF_SHORT.split("\n")) / IN_PER_S
+    nx = max(x0 + 0.02 / IN_PER_S, min(nx, x1 - _rw - 0.04 / IN_PER_S))
     ax.text(nx, Y["recip"], RF_SHORT, fontsize=FS - 1.0, color=INK, va="center", linespacing=1.1)
-elif RF_NOTE and not RF_DONE:   # no refetch bar (the donor asked the recipient, ~1 ms): the note alone
+elif RF_NOTE and not RF_DONE and "rec" in Y:   # no refetch bar (donor asked the recipient, ~1 ms): note alone
     li = len(lanes) if len(lanes) < 2 else 0
     lane_h = REC_H / 2
     y = Y["rec"] + REC_H / 2 - lane_h * (li + 0.5)
     ax.text(RF["t"], y, "refetch: " + RF_NOTE, fontsize=FS - 0.3, color=INK, va="center")
 # the pair's rounds: copy, replication to F1, index update
+AGONE = []        # rounds with no F1 -> F2 hop left to draw: the group has one follower
+AEND = []         # where the async bars that ARE drawn end: the note must clear them
 for r, n in zip(rounds, num):
     _CUR_ROUND[0] = n
     ca, cb = r["copy"]
     if cb is None:           # its donor died mid-copy: the copy ends at that kill
         cb = next((kt for kt in sorted(kills) if kt > ca), ca + 0.05)
+    if r.get("async_gone"):
+        AGONE.append((ca, cb))
     if not r["ok"]:          # a round its crash cut short: its own round color up to the crash,
         # and a red x where each of its bars meets the crash line (transfer, index update, chain
         # replication alike)
@@ -426,22 +502,47 @@ for r, n in zip(rounds, num):
         # the donor sending it, the recipient leader receiving it (a round cut in its setup moved
         # no byte yet: the donor row only)
         rws = ("donor",) if r.get("setup") else ("donor", "copy")
+        # AqRaft 2026-11-20: a copy that finished before the crash carries its duration like any
+        # other round. Only a copy the crash cut mid-flight has no duration to state, and then the
+        # round number alone is the label.
+        _done = ce < kt - 0.02
+        _cl = ("%d\n%.2f s" % (n, ce - ca)) if _done else str(n)
+        _cf = next((f for f in (FS - 1.0, FS - 1.8)
+                    if fits(_cl, f, ca, ce, pad=0.015, h=(H if _done else None))), None)
+        if _cf is None and _done:                      # the duration does not fit: the number does
+            _cl, _cf = str(n), (FS - 1.0 if fits(str(n), FS - 1.0, ca, ce, pad=0.01) else None)
         for row in rws:
-            bar(Y[row], ca, ce, rc, str(n) if fits(str(n), FS - 1.0, ca, ce, pad=0.01) else "",
-                txtcol=rt, fs=FS - 1.0)
+            bar(Y[row], ca, ce, rc, _cl if _cf else "", txtcol=rt, fs=_cf or (FS - 1.0))
         # an x only where a bar meets the crash line: a copy that had finished gets none
         cut = [Y[w] for w in rws] if ce >= kt - 0.02 else []
         held = r.get("held")
         for key in ("idx", "repl"):
+            if key not in Y:        # SHOW_CHAIN=0 dropped this row
+                continue
             a0 = r[key][0]
             if a0 is None and held:   # landed, waiting to be forwarded to F1 when the leader died
                 a0 = held[0]
                 lab = "held" if fits("held", FS - 1.0, a0, kt, pad=0.16) else ""
-                bar(Y[key], a0, kt, rc, lab, txtcol=rt, fs=FS - 1.0)
+                bar(Y[key], a0, kt, rc, lab, txtcol=rt, fs=FS - 1.0, ha="left")
                 cut.append(Y[key])
             elif a0 is not None and a0 < kt:
-                bar(Y[key], a0, kt, rc)
-                cut.append(Y[key])
+                # AqRaft 2026-11-20: draw to the phase's OWN end, not to the kill line.
+                # This branch covers every round in a "not ok" group, but under deep a kill
+                # leaves rounds in two very different states: some were genuinely cut
+                # mid-phase, others had finished every phase and were only missing their
+                # commit. Drawing both to kt and crossing them claimed the second kind was
+                # destroyed -- in S1, round 1's index update and chain replication both ended
+                # at -0.15 s, 150 ms before the crash, and were drawn running into it.
+                a1 = r[key][1]
+                end = kt if (a1 is None or a1 > kt) else a1
+                # a phase that ran to its own end carries its duration, as in a clean round; one
+                # the crash cut has no duration to state and stays bare
+                _pd = ("%.2f s" % (end - a0)) if (a1 is not None and a1 <= kt - 0.02) else ""
+                _pf = next((f for f in (FS - 1.0, FS - 1.8)
+                            if _pd and fits(_pd, f, a0, end, pad=0.015)), None)
+                bar(Y[key], a0, end, rc, _pd if _pf else "", txtcol=rt, fs=_pf or (FS - 1.0))
+                if a1 is None or a1 > kt - 0.02:
+                    cut.append(Y[key])
         for yy in cut:
             ax.plot([kt], [yy], marker="x", color=RED, ms=6.0 if not COMPACT else 5.2, mew=2.0, zorder=6, clip_on=False)
         continue
@@ -465,6 +566,8 @@ for r, n in zip(rounds, num):
             bar(Y[row], ca, cb, rc, lab, txtcol=rt, fs=DFS, ls=1.35)
     ad = r.get("adopted")
     for key, (a, b), col, tc in (("repl", r["repl"], rc, rt), ("idx", r["idx"], rc, rt)):
+        if key not in Y:            # SHOW_CHAIN=0 dropped this row
+            continue
         if a is not None and b is None and ad:
             # the old leader died before finishing this step for the round (S12: its index update):
             # cut at the crash, like a lost round
@@ -485,16 +588,17 @@ for r, n in zip(rounds, num):
     # F1 holding the round for F2 when the leader died (S12: the test hook held F1's forward
     # across the crash): the hold up to the crash, cut there, like S10's held forward
     aw = r.get("async_wait")
-    if aw and aw[0] is not None:
+    if aw and aw[0] is not None and "async" in Y:
         kw = next((t for t in sorted(kills) if aw[0] < t < aw[1]), None)
         if kw is not None:
             # "held" on every lane (reverted 2026-11-11): the bar is the forward F1 was holding
             # when the leader died, and the x marker already says the crash stopped it.
             _al = "held" if fits("held", FS - 1.0, aw[0], kw, pad=0.16) else ""
-            bar(Y["async"], aw[0], kw, rc, _al, txtcol=rt, fs=FS - 1.0)
+            bar(Y["async"], aw[0], kw, rc, _al, txtcol=rt, fs=FS - 1.0, ha="left")
             ax.plot([kw], [Y["async"]], marker="x", color=RED, ms=6.0 if not COMPACT else 5.2, mew=2.0,
                     zorder=6, clip_on=False)
-    if aa is not None and ab is not None and ab > aa:
+    if aa is not None and ab is not None and ab > aa and "async" in Y:
+        AEND.append(ab)
         d = "%.2f s" % (ab - aa)
         # (a bar running past the right edge: label only what is visible)
         f_ = next((f for f in (FS - 1.0, FS - 1.8) if fits(d, f, aa, min(ab, x1), pad=0.015)), None)
@@ -506,7 +610,7 @@ for r, n in zip(rounds, num):
         # indexed it; these are the rest of the chain for the same round (F1 -> F2, and F1 and F2
         # indexing it), which would otherwise read as the same step running twice
         for key, who in (("repl", "F1\u2192F2"), ("idx", "F1, F2")):
-            if key not in ad:
+            if key not in ad or key not in Y:    # SHOW_CHAIN=0 dropped this row
                 continue
             a, b = ad[key]
             if a is None or b is None or b <= a:
@@ -539,6 +643,22 @@ for r, n in zip(rounds, num):
         if len(_pts) > 1:
             ax.plot([q[0] for q in _pts], [q[1] for q in _pts], color=rc, lw=0.65, zorder=2)
 _CUR_ROUND[0] = None
+# An empty async lane after the crash is not missing data: the dead node was dropped when the
+# chain was re-established, the group is down to one live follower, and the majority hop already
+# reaches it, so there is no F1 -> F2 hop to draw for those rounds. Say so on the lane, or the
+# blank reads as a figure that lost its bars (AqRaft 2026-11-20).
+if AGONE and "async" in Y and _os.environ.get("ASYNC_NOTE") == "1":   # off by default
+    _a0, _a1 = min(z[0] for z in AGONE), max(z[1] for z in AGONE)
+    if AEND:                      # clear of the last async bar, which can run under these rounds
+        _a0 = max(_a0, max(AEND) + 0.06)
+    _a1 = min(_a1, x1)
+    for _t in ([] if _a1 - _a0 < 0.12 else
+               ("no F1\u2192F2 hop: one follower left", "no F1\u2192F2 hop", "one follower")):
+        _f = next((f for f in (FS - 1.0, FS - 1.8, FS - 2.4) if fits(_t, f, _a0, _a1, pad=0.02)), None)
+        if _f is not None:
+            ax.text((_a0 + _a1) / 2, Y["async"], _t, ha="center", va="center",
+                    fontsize=_f, color=MUTED, zorder=4)
+            break
 # One round's path down the figure: donor -> recipient (L) transfer -> index update ->
 # chain replication -> async chain replication, in the order the lanes are DRAWN, so an
 # arrow never crosses a lane it skips. Each arrow leaves the bottom edge of a round's bar
@@ -570,7 +690,7 @@ if _os.environ.get("FLOW_ARROWS", "1") != "0":
                                             shrinkA=0.5, shrinkB=0.5, mutation_scale=5.5,
                                             connectionstyle="arc3,rad=0.0"))
 for kt in (() if NO_FAULT else kills):
-    for a_ in (ax, ay):
+    for a_ in PANELS_:
         # behind the boxes and their labels in the top panel; over the throughput frame below
         a_.axvline(kt, color=RED, ls=(0, (3, 2)), lw=0.8, zorder=1.5 if a_ is ax else 2.5)
 if IDXREP_HOSTS:
@@ -583,8 +703,14 @@ ax.set_yticks([Y[k] for k, _, _ in layout])
 ax.set_yticklabels([lab for _, lab, _ in layout], linespacing=0.85, fontsize=FT)
 ax.set_ylim(0, TOTAL)   # no labels above the rows
 ax.tick_params(axis="y", length=0, pad=2)
-# the time ticks of the bottom panel, without numbers
-ax.tick_params(axis="x", length=2.5, width=0.45, color="#000000", labelbottom=False)
+XLAB = "Time after the %s (s)" % ("migration start" if NO_FAULT else
+                                  "crash" if FIRST_KIND == "kill" else "fault")
+# with a throughput panel below, the ticks here carry no numbers (it has them); without one,
+# this panel takes the numbers and the axis title
+ax.tick_params(axis="x", length=2.5, width=0.45, color="#000000", labelbottom=not SHOW_YCSB,
+               pad=1.5, labelsize=FT - 0.5)
+if not SHOW_YCSB:
+    ax.set_xlabel(XLAB, fontsize=FT, color=INK, labelpad=1)
 ax.set_ylabel("Phase", fontsize=FT, color=INK, labelpad=2)
 # No legend band (2026-11-11). The marks are explained in the caption instead, and the band
 # cost ~0.22 in of height on every figure. LEG_IN above is the band's size: keep it 0 to
@@ -593,33 +719,32 @@ FRAME = dict(color="#000000", lw=0.6)    # borders: each panel in a thin black b
 for s_ in ax.spines.values():
     s_.set_edgecolor(FRAME["color"]); s_.set_linewidth(FRAME["lw"])
 
-# throughput: black line (no fill); the client outage as a dimension line
-pts = [(t, v) for t, v in yc if x0 - 1 <= t <= x1 + 1]
-tx, vy = [t for t, v in pts], [v for t, v in pts]
-ay.plot(tx, vy, color=INK, lw=0.9, marker="o", ms=2.6, mfc="white", mec=INK, mew=0.7, zorder=3)
-if served is not None:
-    ay.annotate("", xy=(kills[0], 385), xytext=(served, 385), zorder=4,
-                arrowprops=dict(arrowstyle="<->", lw=0.6, color=INK, shrinkA=0, shrinkB=0))
-    ay.plot([served, served], [0, 400], color=INK, lw=0.5, zorder=2)
-    # the outage as its duration only, centred under the arrow (2026-11-06)
-    ay.text((kills[0] + served) / 2, 368, "%.2f s" % (served - kills[0]), fontsize=FS, color=INK,
-            va="top", ha="center")
-ay.set_xlim(x0, x1); ay.set_ylim(0, 440); ay.set_yticks([0, 150, 300])
-ay.set_ylabel("YCSB\nKops/s", fontsize=FT, color=INK, linespacing=0.9, labelpad=2)
-ay.set_xlabel("Time after the %s (s)" % ("migration start" if NO_FAULT else
-                                          "crash" if FIRST_KIND == "kill" else "fault"), fontsize=FT, color=INK,
-              labelpad=1)
-ay.tick_params(axis="both", length=2.5, width=0.45, pad=1.5, labelsize=FT - 0.5)
-for s_ in ay.spines.values():
-    s_.set_edgecolor(FRAME["color"]); s_.set_linewidth(FRAME["lw"])
-ay.tick_params(axis="both", color=FRAME["color"])
+if SHOW_YCSB:
+    # throughput: black line (no fill); the client outage as a dimension line
+    pts = [(t, v) for t, v in yc if x0 - 1 <= t <= x1 + 1]
+    tx, vy = [t for t, v in pts], [v for t, v in pts]
+    ay.plot(tx, vy, color=INK, lw=0.9, marker="o", ms=2.6, mfc="white", mec=INK, mew=0.7, zorder=3)
+    if served is not None:
+        ay.annotate("", xy=(kills[0], 385), xytext=(served, 385), zorder=4,
+                    arrowprops=dict(arrowstyle="<->", lw=0.6, color=INK, shrinkA=0, shrinkB=0))
+        ay.plot([served, served], [0, 400], color=INK, lw=0.5, zorder=2)
+        # the outage as its duration only, centred under the arrow (2026-11-06)
+        ay.text((kills[0] + served) / 2, 368, "%.2f s" % (served - kills[0]), fontsize=FS, color=INK,
+                va="top", ha="center")
+    ay.set_xlim(x0, x1); ay.set_ylim(0, 440); ay.set_yticks([0, 150, 300])
+    ay.set_ylabel("YCSB\nKops/s", fontsize=FT, color=INK, linespacing=0.9, labelpad=2)
+    ay.set_xlabel(XLAB, fontsize=FT, color=INK, labelpad=1)
+    ay.tick_params(axis="both", length=2.5, width=0.45, pad=1.5, labelsize=FT - 0.5)
+    for s_ in ay.spines.values():
+        s_.set_edgecolor(FRAME["color"]); s_.set_linewidth(FRAME["lw"])
+    ay.tick_params(axis="both", color=FRAME["color"])
 # tight_layout does not handle the shared-x grid: explicit margins (inches)
 fig.subplots_adjust(left=L_IN / WIDTH, right=1 - R_IN / WIDTH, top=1 - (0.03 + LEG_IN) / HEIGHT,
                     bottom=(0.36 if COMPACT else 0.31) / HEIGHT, hspace=0.12)   # the two frames divide the panels
 # Both axis titles at the same x, inside the left margin (the longest row label, "Recipient (L)
 # transfer", used to push them past the figure edge).
 _axw = WIDTH - L_IN - R_IN
-for a_ in (ax, ay):
+for a_ in PANELS_:
     a_.yaxis.set_label_coords(-(L_IN - 0.24) / _axw, 0.5)   # 0.24 in: room for a 2-line title
 fig.savefig(out, dpi=400)
 if out.endswith(".pdf"):

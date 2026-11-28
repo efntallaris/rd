@@ -1,0 +1,19 @@
+== S11  kills: redis3 at +0.00
+  sg4: failure detection (election timeout) -> pre-candidate                      +0.00 ->  +1.06  =  1.06 s
+  sg4: election (pre-vote + vote) -> new leader                                   +1.06 ->  +1.07  =  0.01 s
+  sg4 new leader: INDEX UPDATE of durable data (then serves)                      +1.07 ->  +1.07  =  0.00 s
+  sg4 new leader: probe peers + donor for durable state                           +1.07 ->  +1.17  =  0.10 s
+  sg1: donor decides the roll-forward (re-home / resume plan)                     +1.07 ->  +1.10  =  0.03 s
+  sg1: donor decides the roll-forward (re-home / resume plan)                     +1.17 ->  +1.17  =  0.00 s
+  sg1 re-ship: setup                                                              +1.17 ->  +1.17  =  0.01 s
+  sg1 re-ship: copy donor -> recipient leader                                     +1.17 ->  +1.68  =  0.50 s
+  sg4 re-ship: replication leader -> F1                                           +1.30 ->  +1.80  =  0.49 s
+  sg4 re-ship: INDEX UPDATE (leader merge, gated on F1 holding each block)        +1.30 ->  +1.80  =  0.50 s
+  sg1 re-ship: durable -> TXN_DONE + NARROW                                       +1.85 ->  +1.85  =  0.01 s
+  sg4 new leader: rebuild replication chain (dead-peer connect timeout)           +1.07 -> +29.52  = 28.45 s
+  CLIENT pair A keys in flight (29 keys): outage median (typical -0.10 -> +1.26)  +0.00 ->  +1.26  =  1.26 s
+  CLIENT pair A keys in flight (29 keys): outage max                              +0.00 ->  +1.74  =  1.74 s
+  CLIENT pair A keys in flight: served again (median key)                         +0.00 ->  +1.26  =  1.26 s
+  CLIENT unaffected keys: outage median (probe threads stuck on dead keys)        +0.00 ->  +0.12  =  0.12 s
+  CLIENT unaffected keys: outage max                                              +0.00 ->  +1.74  =  1.74 s
+wrote /users/entall/rd/experiments/2026-11-19_link_disjoint/bd/D_S11.png

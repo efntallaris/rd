@@ -1,0 +1,22 @@
+[run] start 2026-11-19T20:12:07Z  arms: D5 S5  reps=2  mode=pairwise
+
+==================================================================
+[run] D5_r1  mode=deep  20:12:07
+==================================================================
+[setup 20:12:12] setting up:
+  ycsb       missing or out of date on: ycsb0 ycsb1
+[setup 20:12:12] == YCSB client (maven build on ycsb hosts, a few min)
+PLAY RECAP *********************************************************************
+ycsb0                      : ok=16   changed=8    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+ycsb1                      : ok=16   changed=8    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+[setup 20:13:57] == workload files -> ycsb hosts
+[setup 20:14:02] cluster ready
+[run]   mode=deep rc=0
+[run]   args=-e raft_election_timeout=500 -e @/users/entall/rd/ansible/experiments/custom_scaleout_3to6/topology_spread5.yml -e ycsb_preconnect=10.10.1.4:8000,10.10.1.5:8000,10.10.1.6:8000,10.10.1.9:8000,10.10.1.10:8000,10.10.1.7:8001,10.10.1.8:8001,10.10.1.9:8001,10.10.1.10:8002,10.10.1.4:8002,10.10.1.5:8002
+[run]   [lin 20:20:39] OVERALL: FAIL (lincheck rc=1, postcheck rc=0)
+[run]     COLD-EXCLUDED  (sg1 FLIPPING -> last donor DONE) :   7.87s   [13:18:07.065 -> 13:18:14.935]
+
+==================================================================
+[run] S5_r1  mode=pairwise  20:20:40
+==================================================================
+[setup 20:20:45] cluster ready (redis, redisraft, ycsb, workloads, lincheck present and built from the current source)

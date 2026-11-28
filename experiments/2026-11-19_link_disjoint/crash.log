@@ -1,0 +1,13 @@
+[crash] start 2026-11-19T18:39:22Z  mode=pairwise  scenarios=/users/entall/rd/ansible/experiments/custom_scaleout_3to6/scenarios_spread.env
+[setup 18:39:27] cluster ready (redis, redisraft, ycsb, workloads, lincheck present and built from the current source)
+
+---- summary.txt ----
+2026-11-19T18:45:55Z HEALTHY q=yes rc=0 OVERALL: PASS | linearizable keys=200  VIOLATING keys=0  timed-out keys=0  lost-write keys=0 | migration=PASS crashes=PASS replicas=PASS donors=PASS bulk=PASS  /tmp/lincheck/spread_crash/HEALTHY_qyes_20261119_183927
+2026-11-19T18:52:24Z S1 q=yes rc=0 OVERALL: PASS | linearizable keys=200  VIOLATING keys=0  timed-out keys=0  lost-write keys=0 | migration=PASS crashes=PASS replicas=PASS donors=PASS bulk=PASS  /tmp/lincheck/spread_crash/S1_qyes_20261119_184555
+2026-11-19T18:58:54Z S2 q=yes rc=0 OVERALL: PASS | linearizable keys=200  VIOLATING keys=0  timed-out keys=0  lost-write keys=0 | migration=PASS crashes=PASS replicas=PASS donors=PASS bulk=PASS  /tmp/lincheck/spread_crash/S2_qyes_20261119_185224
+2026-11-19T19:05:07Z S5 q=yes rc=0 OVERALL: PASS | linearizable keys=200  VIOLATING keys=0  timed-out keys=0  lost-write keys=0 | migration=PASS crashes=PASS replicas=PASS donors=PASS bulk=PASS  /tmp/lincheck/spread_crash/S5_qyes_20261119_185854
+2026-11-19T19:11:19Z S9 q=yes rc=0 OVERALL: PASS | linearizable keys=200  VIOLATING keys=0  timed-out keys=0  lost-write keys=0 | migration=PASS crashes=PASS replicas=PASS donors=PASS bulk=PASS  /tmp/lincheck/spread_crash/S9_qyes_20261119_190507
+2026-11-19T19:17:38Z S10 q=yes rc=0 OVERALL: PASS | linearizable keys=200  VIOLATING keys=0  timed-out keys=0  lost-write keys=0 | migration=PASS crashes=PASS replicas=PASS donors=PASS bulk=PASS  /tmp/lincheck/spread_crash/S10_qyes_20261119_191119
+2026-11-19T19:23:55Z S11 q=yes rc=0 OVERALL: PASS | linearizable keys=200  VIOLATING keys=0  timed-out keys=0  lost-write keys=0 | migration=PASS crashes=PASS replicas=PASS donors=PASS bulk=PASS  /tmp/lincheck/spread_crash/S11_qyes_20261119_191738
+2026-11-19T19:30:14Z S12 q=yes rc=0 OVERALL: PASS | linearizable keys=200  VIOLATING keys=0  timed-out keys=0  lost-write keys=0 | migration=PASS crashes=PASS replicas=PASS donors=PASS bulk=PASS  /tmp/lincheck/spread_crash/S12_qyes_20261119_192355
+[crash] finished 2026-11-19T19:30:14Z rc=0

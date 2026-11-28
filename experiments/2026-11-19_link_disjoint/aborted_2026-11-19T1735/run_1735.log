@@ -1,0 +1,55 @@
+[run] start 2026-11-19T17:35:43Z  arms: S3 S5  reps=2  mode=pairwise
+
+==================================================================
+[run] S3_r1  mode=pairwise  17:35:43
+==================================================================
+[setup 17:35:49] setting up:
+  redis      missing or out of date on: redis0 redis1 redis2 redis3 redis4 redis5 redis6 redis7 redis8 redis9
+  redisraft  missing or out of date on: redis0 redis1 redis2 redis3 redis4 redis5 redis6 redis7 redis8 redis9
+  ycsb       missing or out of date on: ycsb0 ycsb1
+  workloads  missing or out of date on: ycsb0 ycsb1
+  lincheck   missing or out of date on: redis0
+[setup 17:35:49] == redis-server (rsync src + build on all redis hosts, a few min)
+PLAY RECAP *********************************************************************
+redis0                     : ok=6    changed=4    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+redis1                     : ok=6    changed=4    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+redis2                     : ok=6    changed=4    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+redis3                     : ok=6    changed=4    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+redis4                     : ok=6    changed=4    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+redis5                     : ok=6    changed=4    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+redis6                     : ok=6    changed=4    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+redis7                     : ok=6    changed=4    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+redis8                     : ok=6    changed=4    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+redis9                     : ok=6    changed=4    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+[setup 17:44:41] == redisraft.so (build + distribute)
+PLAY RECAP *********************************************************************
+redis0                     : ok=6    changed=3    unreachable=0    failed=0    skipped=1    rescued=0    ignored=0   
+redis1                     : ok=2    changed=1    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+redis2                     : ok=2    changed=1    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+redis3                     : ok=2    changed=1    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+redis4                     : ok=2    changed=1    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+redis5                     : ok=2    changed=1    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+redis6                     : ok=2    changed=1    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+redis7                     : ok=2    changed=1    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+redis8                     : ok=2    changed=1    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+redis9                     : ok=2    changed=1    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+[setup 17:44:59] == YCSB client (maven build on ycsb hosts, a few min)
+PLAY RECAP *********************************************************************
+ycsb0                      : ok=16   changed=10   unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+ycsb1                      : ok=16   changed=10   unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+[setup 17:52:17] == workload files -> ycsb hosts
+[setup 17:52:18] == lincheck checker (go build)
+[setup 17:52:18] downloading Go 1.23.4 to /users/entall/go-sdk
+go: downloading github.com/anishathalye/porcupine v1.1.0
+[setup 17:52:31] cluster ready
+[run]   mode=pairwise rc=0
+[run]   args=-e raft_election_timeout=500 -e @/users/entall/rd/ansible/experiments/custom_scaleout_3to6/topology_spread3.yml -e ycsb_preconnect=10.10.1.4:8000,10.10.1.5:8000,10.10.1.6:8000,10.10.1.7:8001,10.10.1.8:8001,10.10.1.9:8001,10.10.1.10:8002,10.10.1.4:8002,10.10.1.5:8002
+[run]   [lin 17:58:58] OVERALL: FAIL (lincheck rc=0, postcheck rc=1)
+[run]     COLD-EXCLUDED  (sg1 FLIPPING -> last donor DONE) :   8.50s   [10:56:28.066 -> 10:56:36.568]
+
+==================================================================
+[run] S5_r1  mode=pairwise  17:58:58
+==================================================================
+[setup 17:59:03] setting up:
+  redisraft  missing or out of date on: redis0 redis1 redis2 redis3 redis4 redis5 redis6 redis7 redis8 redis9
+[setup 17:59:03] == redisraft.so (build + distribute)

@@ -1,0 +1,142 @@
+# 3 -> 6 scale-out, 3 replicas, DONOR LEADERS ALONE ON THEIR HOSTS (2026-11-26).
+#
+# WHAT THIS IS FOR. topology_spread3.yml puts all nine donor nodes on redis0/1/2:
+# each of those three hosts runs its OWN group's leader plus a FOLLOWER of each of
+# the other two groups (ports 8000+8001+8002). All client traffic before the
+# migration goes to those same three hosts. So the 3-replica-vs-norepl gap measured
+# on 2026-11-24 (158.4 vs 174.2 kops/s at 50/50, 192.7 vs 212.2 at 95/5) mixes two
+# different things:
+#   (a) the Raft round trip every operation pays (quorum reads are ON, so READS
+#       pay it too, not just writes), and
+#   (b) three redis-server processes per client-facing host instead of one.
+# This file removes (b) and keeps (a). redis0/1/2 run exactly ONE instance each --
+# their own group's leader -- and the six donor followers move to redis3..redis8.
+# Replication factor, quorum reads, slots, rounds, chunk size and workload are
+# unchanged, so the only variable against topology_spread3.yml is where the
+# followers live.
+#
+# WHAT EACH HYPOTHESIS PREDICTS for the pre-migration throughput, against
+# spread3's 192.7 kops/s (95/5) / 158.4 (50/50):
+#   (b) co-residency contention  -> rises toward the norepl number (212.2 / 174.2)
+#   (a) per-operation Raft cost  -> does NOT rise; if anything it falls slightly,
+#       because a follower that was on the same host as another group's leader is
+#       now one more host away from nothing (the hop was already over the NIC in
+#       spread3: sg1's leader redis0 replicates to redis1 and redis2).
+# The two predictions have opposite signs, which is the point of the file.
+#
+# PLACEMENT. Ports are per GROUP, so sg1 and sg4 (both 8000, both rdma 17777, both
+# chain 18777) may never share a host; likewise sg2/sg5 and sg3/sg6. With redis0/1/2
+# reserved for one instance each, the 6 donor followers and all 9 recipient nodes
+# must fit on redis3..redis9 -- 15 instances on 7 hosts, max 3 per host, which is
+# what spread3 also peaks at and what env.sh's memory guard is sized for.
+#
+#   donors      sg1  redis0 (L)  redis3  redis4        port 8000
+#               sg2  redis1 (L)  redis5  redis6        port 8001
+#               sg3  redis2 (L)  redis7  redis8        port 8002
+#   recipients  sg4  redis5 -> redis6 -> redis7        port 8000
+#               sg5  redis3 -> redis8 -> redis9        port 8001
+#               sg6  redis4 -> redis5 -> redis6        port 8002
+#
+#   per host: r0 1, r1 1, r2 1, r3 2, r4 2, r5 3, r6 3, r7 2, r8 2, r9 1
+#
+# LINK-DISJOINT, by the same argument as topology_spread3.yml (at most three
+# transfers in flight: a pair's round i tail F1->F2 overlaps round i+1's D->L and
+# L->F1, and at a pair switch the previous tail overlaps the next pair's first two):
+#
+#   window            directed links in flight     TX hosts     RX hosts
+#   A round i/i+1     6->7, 0->5, 5->6             {6,0,5}      {7,5,6}
+#   A -> B switch     6->7, 1->3, 3->8             {6,1,3}      {7,3,8}
+#   B round i/i+1     8->9, 1->3, 3->8             {8,1,3}      {9,3,8}
+#   B -> C switch     8->9, 2->4, 4->5             {8,2,4}      {9,4,5}
+#   C round i/i+1     5->6, 2->4, 4->5             {5,2,4}      {6,4,5}
+# every TX set and every RX set is repeat-free -> no NIC carries two transfers in
+# the same direction. sg6 reuses sg4's hosts for its F1/F2, which is safe because
+# pair A completes before pair C starts (as in spread3); it would NOT be safe under
+# a mode that overlaps different pairs.
+#
+# ycsb_preconnect MUST be overridden -- env.sh hardcodes the nine endpoints of
+# redis3/4/5, and none of sg4/sg5/sg6 lives there now. See run_why.sh (PRE_L).
+scaleout_slots_per_source: 2730
+
+raft_election_timeout: 1000
+raft_request_timeout: 100
+
+redisraft_shardgroups:
+  - id: sg1
+    role: donor
+    recipient: sg4
+    port: 8000
+    rdma_port: 17777
+    slot_config: "0:5460"
+    nodes:
+      - host: redis0
+        raft_id: 1
+      - host: redis3
+        raft_id: 2
+      - host: redis4
+        raft_id: 3
+  - id: sg2
+    role: donor
+    recipient: sg5
+    port: 8001
+    rdma_port: 17778
+    slot_config: "5461:10921"
+    nodes:
+      - host: redis1
+        raft_id: 1
+      - host: redis5
+        raft_id: 2
+      - host: redis6
+        raft_id: 3
+  - id: sg3
+    role: donor
+    recipient: sg6
+    port: 8002
+    rdma_port: 17779
+    slot_config: "10922:16383"
+    nodes:
+      - host: redis2
+        raft_id: 1
+      - host: redis7
+        raft_id: 2
+      - host: redis8
+        raft_id: 3
+  # sg4: leader redis5, chain redis5 -> redis6 -> redis7. Disjoint from sg1 {0,3,4}.
+  - id: sg4
+    role: recipient
+    port: 8000
+    rdma_port: 17777
+    slot_config: "0:2729"
+    nodes:
+      - host: redis5
+        raft_id: 1
+      - host: redis6
+        raft_id: 2
+      - host: redis7
+        raft_id: 3
+  # sg5: leader redis3, chain redis3 -> redis8 -> redis9. Disjoint from sg2 {1,5,6}.
+  - id: sg5
+    role: recipient
+    port: 8001
+    rdma_port: 17778
+    slot_config: "5461:8190"
+    nodes:
+      - host: redis3
+        raft_id: 1
+      - host: redis8
+        raft_id: 2
+      - host: redis9
+        raft_id: 3
+  # sg6: leader redis4, chain redis4 -> redis5 -> redis6. Disjoint from sg3 {2,7,8}.
+  - id: sg6
+    role: recipient
+    port: 8002
+    rdma_port: 17779
+    slot_config: "10922:13651"
+    nodes:
+      - host: redis4
+        raft_id: 1
+      - host: redis5
+        raft_id: 2
+      - host: redis6
+        raft_id: 3

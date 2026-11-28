@@ -10,7 +10,11 @@ SCALEOUT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # 5-replica sg4 came up with three nodes -- 2026-11-11).
 export INVENTORY="${INVENTORY:-inventory_scale3to6.ini}"
 export WORKLOAD_PLAYBOOK=experiments/custom_scaleout_3to6/workload.yml
-export SCENARIOS_ENV="$SCALEOUT_DIR/scenarios.env"
+# Honour a SCENARIOS_ENV set by the caller, same reason as INVENTORY above (2026-11-19):
+# it was assigned unconditionally, so a runner exporting a placement-specific scenario
+# file had it silently replaced by the default and the crash scenarios then killed the
+# wrong instance (S9 kills sg5's leader by hostname, which moves with the topology).
+export SCENARIOS_ENV="${SCENARIOS_ENV:-$SCALEOUT_DIR/scenarios.env}"
 export EXP_PREFIX=scaleout3to6_
 export RECIPIENT_LOGS=none
 export AQ_TOPOLOGY=/tmp/aq_scaleout_topology.json

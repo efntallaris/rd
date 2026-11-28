@@ -114,7 +114,12 @@ LAUNCHER_PID=$!
 # empty file). Copy every host's logs every 10 s during the run, keeping the
 # larger copy, into $OUT/logs/<host>/.
 grab_logs() {
-  for h in ${LOG_HOSTS:-redis0 redis1 redis2 redis3 redis4 redis5}; do
+  # Derived from $INVENTORY, not hardcoded (2026-11-19). With the literal redis0..redis5
+  # default, a larger inventory had its extra hosts never fetched, so postcheck
+  # check_indexed() found no <logs_dir>/<host>/<host>_<sg>.log for them and failed the
+  # run ("indexed FAIL ... no log") although every data check passed. An explicit
+  # LOG_HOSTS still wins; the 6-host inventories derive the same list as before.
+  for h in ${LOG_HOSTS:-$(python3 -I "$ANSIBLE_DIR/inv_hosts.py" "$ANSIBLE_DIR/${INVENTORY:-inventory.ini}" redis_nodes)}; do
     mkdir -p "$OUT/logs/$h"
     t=$(mktemp -d)
     $SSH "$h" 'tar -C /tmp/redis_logs -cf - . 2>/dev/null' 2>/dev/null | tar -C "$t" -xf - 2>/dev/null

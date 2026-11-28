@@ -31,7 +31,13 @@ set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 R="$(cd "$HERE/.." && pwd)"
 INVENTORY="${INVENTORY:-inventory_scale3to6.ini}"
-REDIS_HOSTS="${REDIS_HOSTS:-redis0 redis1 redis2 redis3 redis4 redis5}"
+# Derived from $INVENTORY, not hardcoded (2026-11-19). The old default was a literal
+# redis0..redis5, so ANY inventory with more hosts silently went unbuilt, unprobed and
+# still stamped fresh -- redis6-9 came up with no redis-server, which short-members the
+# recipient groups and SIGSEGVs the donor on a NULL queue pair. An explicit REDIS_HOSTS
+# still wins. inventory_scale3to6.ini and inventory.ini both derive redis0..redis5, so
+# this is a no-op for existing runs.
+REDIS_HOSTS="${REDIS_HOSTS:-$(python3 -I "$HERE/inv_hosts.py" "$HERE/$INVENTORY" redis_nodes)}"
 YCSB_HOSTS="${YCSB_HOSTS:-ycsb0 ycsb1}"
 GO_VERSION="${GO_VERSION:-1.23.4}"
 GO_SDK="${GO_SDK:-/users/entall/go-sdk}"

@@ -1,0 +1,8 @@
+POSTCHECK migration PASS  sg4 leader redis3:8000, sg5 leader redis6:8001, sg6 leader redis9:8002; all 3 ranges durable
+POSTCHECK crashes   PASS  none
+POSTCHECK replicas  PASS  sg4: sg4 is single-node, nothing to compare (redis3 n=49780 3e925204af42) ;; sg5: sg5 is single-node, nothing to compare (redis6 n=50270 02a021c986e4) ;; sg6: sg6 is single-node, nothing to compare (redis9 n=50065 15c54b73b113)
+POSTCHECK donors    PASS  0-2729: 1 live replicas agree (49773 keys); 5461-8190: 1 live replicas agree (50272 keys); 10922-13651: 1 live replicas agree (50060 keys)
+POSTCHECK bulk      PASS  149948 donor YCSB keys checked, 0 missing
+POSTCHECK indexed   PASS  sg4 redis3 keys 49722/49722, log covers 2730/2730 slots leader=4; sg5 redis6 keys 50215/50215, log covers 2730/2730 slots leader=4; sg6 redis9 keys 50011/50011, log covers 2730/2730 slots leader=4
+POSTCHECK VERDICT: PASS
+[lin 01:27:30] OVERALL: PASS (lincheck rc=0, postcheck rc=0)

@@ -1,0 +1,27 @@
+== S10  kills: redis3 at +0.00
+  sg4: failure detection (election timeout) -> pre-candidate                      +0.00 ->  +1.27  =  1.27 s
+  sg4: election (pre-vote + vote) -> new leader                                   +1.27 ->  +1.28  =  0.01 s
+  sg4 new leader: INDEX UPDATE of durable data (then serves)                      +1.28 ->  +1.28  =  0.00 s
+  sg4 new leader: probe peers + donor for durable state                           +1.28 ->  +1.38  =  0.10 s
+  sg1: donor decides the roll-forward (re-home / resume plan)                     +1.38 ->  +1.40  =  0.02 s
+  sg1: donor decides the roll-forward (re-home / resume plan)                     +1.38 ->  +1.41  =  0.03 s
+  sg1 re-ship: setup                                                              +1.40 ->  +1.41  =  0.01 s
+  sg1 re-ship: copy donor -> recipient leader                                     +1.41 ->  +1.91  =  0.50 s
+  sg4 re-ship: replication leader -> F1                                           +1.54 ->  +2.04  =  0.50 s
+  sg4 re-ship: INDEX UPDATE (leader merge, gated on F1 holding each block)        +1.54 ->  +2.04  =  0.50 s
+  sg1 re-ship: durable -> TXN_DONE + NARROW                                       +2.06 ->  +2.07  =  0.01 s
+  sg1 re-ship: setup                                                              +1.41 ->  +2.34  =  0.93 s
+  sg1 re-ship: copy donor -> recipient leader                                     +2.34 ->  +2.85  =  0.51 s
+  sg4 re-ship: replication leader -> F1                                           +2.47 ->  +2.98  =  0.51 s
+  sg4 re-ship: INDEX UPDATE (leader merge, gated on F1 holding each block)        +2.47 ->  +2.98  =  0.51 s
+  sg1 re-ship: durable -> TXN_DONE + NARROW                                       +2.98 ->  +2.99  =  0.01 s
+  sg4 new leader: rebuild replication chain (dead-peer connect timeout)           +1.28 ->  +1.41  =  0.13 s
+  CLIENT pair A keys in flight (29 keys): outage median (typical -0.10 -> +1.83)  +0.00 ->  +1.83  =  1.83 s
+  CLIENT pair A keys in flight (29 keys): outage max                              +0.00 ->  +2.89  =  2.89 s
+  CLIENT pair A keys in flight: served again (median key)                         +0.00 ->  +1.83  =  1.83 s
+  CLIENT pair A keys moved (16 keys): outage median (typical -0.09 -> +1.82)      +0.00 ->  +1.82  =  1.82 s
+  CLIENT pair A keys moved (16 keys): outage max                                  +0.00 ->  +2.49  =  2.49 s
+  CLIENT pair A keys moved: served again (median key)                             +0.00 ->  +1.82  =  1.82 s
+  CLIENT unaffected keys: outage median (probe threads stuck on dead keys)        +0.00 ->  +0.31  =  0.31 s
+  CLIENT unaffected keys: outage max                                              +0.00 ->  +2.88  =  2.88 s
+wrote /users/entall/rd/experiments/2026-11-24_workload_95_5/bd/F_S10.png

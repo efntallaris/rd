@@ -313,12 +313,19 @@ def cmd_prepare(a):
         _, rip = p.recip.wait_leader()
         for attempt in range(3):
             out = cli(rip, p.recip.port, "RDMA", "CHAIN-WARM", chunk, t=30).strip()
-            if "OK" in out:
+            if "OK" in out or "not a chain leader" in out:
                 break
             time.sleep(1)
-        say("%s: CHAIN-WARM %d -> %s" % (p, chunk, out))
-        if "OK" not in out:
-            sys.exit("%s: CHAIN-WARM failed" % p)
+        # A single-node recipient group (topology_norepl.yml) has no followers, so the
+        # node rejects CHAIN-WARM outright -- "no rdma-chain-followers configured (this
+        # node is not a chain leader)", cluster_rdma.c rdmaChainWarmCommand. There is no
+        # chain to warm and nothing to retry, so that one reply is not a failure.
+        if "not a chain leader" in out:
+            say("%s: CHAIN-WARM skipped: %s has no chain followers (1-node group)" % (p, p.recip.id))
+        else:
+            say("%s: CHAIN-WARM %d -> %s" % (p, chunk, out))
+            if "OK" not in out:
+                sys.exit("%s: CHAIN-WARM failed" % p)
         # A recipient group has served nothing yet: its first Raft entries (and its
         # followers' first replies) are slow, and the first round's setup then took
         # 80 ms instead of 30 ms with the round's writes already redirected (a 0.2 s
@@ -433,10 +440,45 @@ def poll(running, timeout):
                 # the new recipient leader's election, and the next round waited for this
                 # check (C7 on 10M keys, 2026-10-23: round 2 started 1 s after round 1 was done)
                 nxt[p] = time.time() + 0.1
+                # AqRaft 2026-11-20 FIX (v2): the donor's re-ship id cannot be guessed,
+                # and cannot be discovered either -- so ask the RECIPIENT instead.
+                #
+                # v1 of this fix asked the donor for its LAST migration and matched on the
+                # reported slot range. That failed: MIGRATE-STATUS with no id reports
+                # rdma_migration_last_id, and in deep S1 the donor's last migration was
+                # "id=3 DONE n_slots=0 -- resume of sess=1", which covers no slots at all
+                # (slot_first = -1), so no range could ever match. There is no command to
+                # list a donor's migrations, and the two id schemes -- slot-keyed
+                # (cluster_rdma.c:8990, 8e17 + max(slot_lo,1)) and session-keyed (:10974,
+                # 8e17 + sess) -- cannot be told apart from here. Measured: the re-ship of
+                # slots 682-1363 came up as 8e17+1 while this probe asked for 8e17+682,
+                # giving a 147.3 s gap between round 2 finishing and round 3 starting
+                # (120 s poll_timeout + ~27 s re-drive) in BOTH the 2026-11-20 03:xx and
+                # 08:xx runs. No correctness impact; it inflated every deep crash-recovery
+                # measurement.
+                #
+                # The round's completion criterion does not involve the donor's id at all:
+                # the recipient holding the range durably IS the round being done, which is
+                # exactly what redrive() already uses to decide. That check existed here but
+                # was nested in the "donor stopped answering" branch below, so it never ran
+                # for a recipient-leader kill -- the donor stays up and keeps answering, it
+                # just never says DONE. Asking it here, in the normal path, is the fix.
+                nxt[p] = time.time() + 0.1
                 o2 = cli(ip, p.donor.port, "RDMA", "MIGRATE-STATUS", 800000000000000000 + max(lo, 1), t=2)
                 st = re.search(r"DONE|FAILED", o2.split("\n", 1)[0])
                 if st:
                     say("%s: migration %s superseded by the donor's own re-ship (%s)" % (p, mid, st.group(0)))
+                elif len(v) > 3:
+                    rl = p.recip.leader()
+                    if rl is not None:
+                        rs = cli(rl[1], p.recip.port, "RDMA", "MGN-RESUME-STATUS",
+                                 lo, lo + v[3] - 1, t=1).split()
+                        if len(rs) >= 2 and rs[0] == "0" and rs[1] == "0":
+                            say("%s: round %d-%d durable on recipient %s -- donor id %s never "
+                                "reported DONE (re-shipped under an id we cannot name)"
+                                % (p, lo, lo + v[3] - 1, rl[0], mid))
+                            final[p] = "DONE"
+                            continue
             if st:
                 final[p] = st.group(0)
             elif unreachable(out) or not re.match(r"[A-Z]+\n", out):
@@ -627,7 +669,19 @@ def migrate_pipelined(a, pairs):
     def drain():
         if not pending:
             return True
-        final = poll({e[1]: (e[2], e[3], e[4]) for e in pending}, a.poll_timeout)
+        # AqRaft 2026-11-20 FIX: pass the round's slot COUNT as a 4th element.
+        # poll()'s "is this range already durable on the recipient?" shortcut is
+        # gated on len(v) > 3 because it needs v[3] to form the slot range. Both
+        # pipelined and deep passed a 3-tuple, so the shortcut was silently off and
+        # only the DONORDOWN path (ungated) could end the wait early. That path fires
+        # when the DONOR stops answering -- so a donor-leader kill (S2/S5/S9) recovered
+        # in ~1 s, while a recipient-leader kill alone (S1/S10/S11/S12) left the donor
+        # up and answering but never DONE, and the round sat out the slow path: a
+        # 26-28 s gap between rounds, visible as dead space in the crash figures and
+        # charged to deep as if it were recovery time. migrate_pairwise already passes
+        # the 4-tuple, which is why only deep showed the stall.
+        final = poll({e[1]: (e[2], e[3], e[4], round_range(e[1], e[0], a.rounds)[2])
+                      for e in pending}, a.poll_timeout)
         ok = True
         for ri in sorted({e[0] for e in pending}):
             mine = [e[1] for e in pending if e[0] == ri]
@@ -736,7 +790,19 @@ def migrate_deep(a, pairs):
     def drain():
         if not pending:
             return True
-        final = poll({e[1]: (e[2], e[3], e[4]) for e in pending}, a.poll_timeout)
+        # AqRaft 2026-11-20 FIX: pass the round's slot COUNT as a 4th element.
+        # poll()'s "is this range already durable on the recipient?" shortcut is
+        # gated on len(v) > 3 because it needs v[3] to form the slot range. Both
+        # pipelined and deep passed a 3-tuple, so the shortcut was silently off and
+        # only the DONORDOWN path (ungated) could end the wait early. That path fires
+        # when the DONOR stops answering -- so a donor-leader kill (S2/S5/S9) recovered
+        # in ~1 s, while a recipient-leader kill alone (S1/S10/S11/S12) left the donor
+        # up and answering but never DONE, and the round sat out the slow path: a
+        # 26-28 s gap between rounds, visible as dead space in the crash figures and
+        # charged to deep as if it were recovery time. migrate_pairwise already passes
+        # the 4-tuple, which is why only deep showed the stall.
+        final = poll({e[1]: (e[2], e[3], e[4], round_range(e[1], e[0], a.rounds)[2])
+                      for e in pending}, a.poll_timeout)
         ok = True
         for ri in sorted({e[0] for e in pending}):
             mine = [e[1] for e in pending if e[0] == ri]
@@ -748,8 +814,21 @@ def migrate_deep(a, pairs):
         return ok
 
     def ready(p):
-        """True once p is under the depth cap and the newest transfer has finished copying."""
+        """True once p is under the depth cap and the newest transfer has finished copying.
+
+        AqRaft 2026-11-20 FIX: a migration id whose round was re-shipped is abandoned
+        in BACKPATCH for good -- the donor keeps answering for it and it never turns
+        DONE. This loop used to poll that dead id for its whole 30 s budget before
+        falling through to drain(), which then resolved it in ~0.1 s. Together with
+        poll()'s own stall that accounted for the inter-round gaps measured in deep
+        S1 exactly: 30 s here plus ~0 when the slot-keyed re-ship probe matched
+        (27.9 s observed, 2026-11-20 10:28), and 30 s plus poll()'s full 120 s
+        timeout when the session-keyed one fired instead (147.3 s observed, twice).
+        So ask the recipient whether the range is already durable -- the same
+        id-independent criterion redrive() uses -- and retire the entry when it is,
+        rate-limited so the readiness loop stays cheap."""
         t0 = time.time()
+        nxt_dur = 0.0
         while time.time() - t0 < 30:
             for e in list(pending):
                 first = cli(e[2], e[1].donor.port, "RDMA", "MIGRATE-STATUS", e[3], t=2).split("\n", 1)[0]
@@ -759,6 +838,26 @@ def migrate_deep(a, pairs):
                     return False
                 else:
                     e[5] = first
+            if pending and time.time() >= nxt_dur:
+                # 0.05 s (was 0.2): this interval is the detection latency for a round whose
+                # migration id was abandoned by a re-ship. Measured in deep S1 (2026-11-20):
+                # at 0.2 s, round 3's copy started 0.178 s after the re-ship committed, against
+                # the -0.51 s it normally starts BEFORE the previous round commits (the depth-2
+                # overlap). The lost overlap itself is inherent to the depth cap; this part is
+                # not. Costs up to 6 extra MGN-RESUME-STATUS calls per tick across three pairs.
+                nxt_dur = time.time() + 0.05
+                for e in list(pending):
+                    q = e[1]
+                    lo, hi, _ = round_range(q, e[0], a.rounds)
+                    rl = q.recip.leader()
+                    if rl is None:
+                        continue
+                    rs = cli(rl[1], q.recip.port, "RDMA", "MGN-RESUME-STATUS", lo, hi, t=1).split()
+                    if len(rs) >= 2 and rs[0] == "0" and rs[1] == "0":
+                        say("  %s: round %d (%d-%d) already durable on %s; migration %s was "
+                            "superseded by a re-ship and will never report DONE"
+                            % (q, e[0], lo, hi, rl[0], e[3]))
+                        pending.remove(e)
             if sum(1 for e in pending if e[1] is p) < depth and (not pending or _copied(pending[-1][5])):
                 return True
             time.sleep(0.002)

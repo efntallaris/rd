@@ -59,3 +59,25 @@ lincheck/lincheck
 
 # stray copy of the generated page at the repo root (page/build_page.sh makes it)
 /aqraft_100g.html
+
+# ---------------------------------------------------------------------------
+# Scale-out experiment run trees (2026-11-28).
+#
+# Each run under experiments/<date>_<name>/ drops two directories that are raw
+# harness output, not work: exp/ holds every node's redis log, mpstat/pidstat/
+# ifstat samples and the YCSB status files, and lincheck/ holds the porcupine
+# history (history.jsonl runs to hundreds of MB). 216 of these across the tree
+# come to 15.8 GB against 72 MB of actual scripts, figures and CSVs.
+#
+# They are reproducible: every experiment directory ships the runner that made
+# them, and the derived data that the figures and tables are built from --
+# bd/*.json, csv/*.csv, arm.txt, migration_window.txt -- IS committed.
+experiments/**/exp/
+experiments/**/lincheck/
+# ...but keep the harness source of the same name, which is tracked code.
+!ansible/lincheck/
+!ansible/lincheck/**
+
+# Packaged tarballs handed to the user. Pure duplicates of files committed
+# alongside them, and deep_artifact*.tar.gz alone is 197 MB.
+/*.tar.gz

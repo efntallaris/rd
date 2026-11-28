@@ -11,7 +11,10 @@
         -p "redis.cluster=true"
         -P {{ redis_workload_path }}{{ redis_workload }}
         -p status.interval=1 -s
-        -p measurementtype=timeseries
+        -p measurementtype={{ ycsb_measurementtype | default('timeseries') }}
+        -p "hdrhistogram.percentiles={{ ycsb_hdr_percentiles | default('50,95,99') }}"
+        -p "hdrhistogram.fileoutput={{ ycsb_hdr_fileoutput | default('false') }}"
+        -p "hdrhistogram.output.path={{ ycsb_log_filename }}_hdr_"
         -p "redis.timeout={{ ycsb_timeout }}"
         -p "redis.slotpoll.ms={{ ycsb_slotpoll_ms | default(100) }}"
         -p "redis.preconnect={{ ycsb_preconnect | default('') }}"

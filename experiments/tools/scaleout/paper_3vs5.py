@@ -228,11 +228,13 @@ def mean(xs):
 
 # ---- figures -------------------------------------------------------------------------------
 def save(fig, out, name):
-    for ext in ("pdf", "png"):
+    # FIG_FORMATS lets a caller ask for svg as well (2026-11-19): an offline HTML artifact
+    # needs inline SVG, and rasterising the pdf loses the text. Default is unchanged.
+    for ext in os.environ.get("FIG_FORMATS", "pdf,png").split(","):
         p = os.path.join(out, "%s.%s" % (name, ext))
         fig.savefig(p, dpi=300)
     plt.close(fig)
-    print("  wrote %s/%s.{pdf,png}" % (out, name))
+    print("  wrote %s/%s.{%s}" % (out, name, os.environ.get("FIG_FORMATS", "pdf,png")))
 
 def fig_window(groups, out, width):
     fig, ax = plt.subplots(figsize=(width, width * 0.42))

@@ -1,0 +1,12 @@
+== S11  kills: redis3 at +0.00
+  sg4: failure detection (election timeout) -> pre-candidate                      +0.00 ->  +1.75  =  1.75 s
+  sg4: election (pre-vote + vote) -> new leader                                   +1.75 ->  +1.76  =  0.01 s
+  sg4 new leader: probe peers + donor for durable state                           +1.76 ->  +1.76  =  0.00 s
+  sg1: donor decides the roll-forward (re-home / resume plan)                     +1.76 ->  +1.78  =  0.02 s
+  sg4 new leader: rebuild replication chain (dead-peer connect timeout)           +1.76 ->  +1.79  =  0.03 s
+  CLIENT pair A keys in flight (13 keys): outage median (typical -0.12 -> +1.82)  +0.00 ->  +1.82  =  1.82 s
+  CLIENT pair A keys in flight (13 keys): outage max                              +0.00 ->  +2.07  =  2.07 s
+  CLIENT pair A keys in flight: served again (median key)                         +0.00 ->  +1.82  =  1.82 s
+  CLIENT unaffected keys: outage median (probe threads stuck on dead keys)        +0.00 ->  +0.08  =  0.08 s
+  CLIENT unaffected keys: outage max                                              +0.00 ->  +1.70  =  1.70 s
+wrote /users/entall/rd/experiments/2026-11-19_link_disjoint/bd/P_S11.png

@@ -304,6 +304,18 @@ def check_group_replicas(rid, members, settle_s):
     mine = [r for r, x in RANGE_RECIPIENT.items() if x == rid]
     want = lambda sl: any(lo <= sl <= hi for lo, hi in mine)
     live = [(h, p) for h, p in members if raft_role(h, p) is not None]
+    # A group CONFIGURED with a single member (topology_norepl.yml: no replication) has
+    # no second copy, so "every replica holds the same keyspace" is vacuous -- but the
+    # one member must still be alive and serving, and its digest is what check_bulk and
+    # check_indexed reuse. A 3-member group that is DOWN to one is a real failure and
+    # still falls through to the check below.
+    if len(members) == 1:
+        if not live:
+            return False, "the only %s node is not serving" % rid, None
+        res = {hp: digest(*hp, want_slot=want) for hp in live}
+        (h, _), (n, d, _) = next(iter(res.items()))[0], next(iter(res.values()))
+        return True, "%s is single-node, nothing to compare (%s n=%d %s)" % (
+            rid, h, n, d[:12]), res
     if len(live) < 2:
         return False, "only %d live %s replica(s)" % (len(live), rid), None
     deadline = time.time() + settle_s

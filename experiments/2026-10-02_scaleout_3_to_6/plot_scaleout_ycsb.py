@@ -63,6 +63,9 @@ READ, WRITE = ("#111111", "#8c8c8c") if os.environ.get("GRAY") else ("#0072B2", 
 P99_LS = (0, (1, 1.2))
 # Stroke widths (pt), one hierarchy: data > p99 > crash marker > axes.
 LW_DATA, LW_P99, LW_CRASH, LW_AXIS = (0.9, 0.8, 0.7, 0.5) if COMPACT else (1.1, 0.9, 0.8, 0.6)
+# the bridge over a second with no completed operation: thinner than the data, and grey, so it
+# never passes for a measured value
+GAPC, LW_GAP = "#9a9a9a", (0.6 if COMPACT else 0.7)
 # seconds shown; the quick runs last about 90 s. XLIM=30,110 in the environment for the 3-minute 30M runs.
 XLIM = tuple(int(v) for v in os.environ.get("XLIM", "10,60").split(","))
 pat = re.compile(r'^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d):\d+ \d+ sec: \d+ operations; ([\d.]+) current ops/sec')
@@ -141,6 +144,27 @@ def read_fail_share(lin, t0):
         if r.get("status") != "ok": f[sec] += 1
     return {sec: f[sec] / n[sec] for sec in n}
 
+def bridge(a, xs, ys):
+    """Join a latency line across the seconds it has no value for.
+
+    A second in which no client completed an operation of that type has no mean, so the line
+    breaks there (AqRaft 2026-11-20: at the crash, throughput reaches 0.00 kops/s for one second
+    in S2, S5, S11 and S12, and the break read as a plotting fault). The gap is drawn as a faint
+    dashed segment between the last and the first value around it: it says the series continues
+    and nothing completed in between, and it is deliberately NOT the series' own style, because
+    no measurement stands behind it."""
+    i, n = 0, len(ys)
+    while i < n:
+        if ys[i] == ys[i]:                                  # a value: look for the next gap
+            i += 1; continue
+        j = i
+        while j < n and ys[j] != ys[j]: j += 1
+        if i > 0 and j < n:                                 # a gap with a value on either side
+            a.plot([xs[i - 1], xs[j]], [ys[i - 1], ys[j]], color=GAPC, lw=LW_GAP,
+                   ls=(0, (2.2, 1.6)), zorder=2, solid_capstyle="butt")
+        i = j
+
+
 tz = round((datetime.datetime.utcnow() - datetime.datetime.now()).total_seconds() / 3600)
 # Drawn at print size (6 or 7 in wide; the USENIX text width is 7 in), so 7-9 pt here is 7-9 pt on paper.
 plt.rcParams.update({"font.family": ["Times New Roman", "Times", "STIXGeneral"], "mathtext.fontset": "stix", "font.size": FS_LABEL,
@@ -196,6 +220,7 @@ for i, ((ax, lax), (name, sc, title)) in enumerate(zip(pairs, PANELS)):
             keep = [(a, b) for a, b in zip(px, py) if a <= x[-1]]
             if keep: lax.plot(*zip(*keep), color=c, lw=LW_P99, ls=P99_LS, zorder=3)
     ax.plot(x, total, color=LINE, lw=LW_DATA, solid_capstyle="round", solid_joinstyle="round", zorder=3)
+    bridge(lax, x, lat["UPDATE"])
     lax.plot(x, lat["UPDATE"], color=WRITE, lw=LW_DATA, solid_capstyle="round", solid_joinstyle="round", zorder=4)
     # Mean read latency over ALL reads, failed ones included (2026-11-07): in a second with failed
     # reads, mean = (1-f)*mean_ok + f*mean_failed, with f the share of the probe client's reads that
@@ -209,6 +234,7 @@ for i, ((ax, lax), (name, sc, title)) in enumerate(zip(pairs, PANELS)):
             rd.append((1 - f) * ok_ms + f * f_ms if ok_ms == ok_ms else f_ms)
         else:
             rd.append(ok_ms)
+    bridge(lax, x, rd)
     lax.plot(x, rd, color=READ, lw=LW_DATA, solid_capstyle="round", solid_joinstyle="round", zorder=5)
     ax.set_title(title, fontsize=FS_TITLE, loc="center", color=INK, pad=3 if COMPACT else 4)
     col = i % NCOL
@@ -241,15 +267,34 @@ handles = [Line2D([], [], color=READ, lw=LW_DATA, label="Avg read"),
            Line2D([], [], color=WRITE, lw=LW_DATA, label="Avg write"),
            Line2D([], [], color=READ, lw=LW_P99, ls=P99_LS, label="p99 read"),
            Line2D([], [], color=WRITE, lw=LW_P99, ls=P99_LS, label="p99 write"),
+           Line2D([], [], color=GAPC, lw=LW_GAP, ls=(0, (2.2, 1.6)), label="No ops completed"),
            Patch(facecolor=BAND, edgecolor="none", label="Migration"),
            Line2D([], [], color=CRASH, lw=LW_CRASH, ls=(0, (3, 2)), label="Crash")]
 kw = dict(frameon=False, fontsize=FS_LABEL, handlelength=2.0, borderaxespad=0)
 fig.supxlabel("Time (s)", fontsize=FS_LABEL, color=INK)
-fig.get_layout_engine().set(w_pad=0.03, h_pad=0.03, wspace=0.03, hspace=0.02)
+# AqRaft 2026-11-20 COMPAT: Figure.get_layout_engine() is matplotlib >= 3.6; this host has
+# 3.5.1, where the constrained-layout pads are set through set_constrained_layout_pads()
+# (w_pad/h_pad in inches there, and wspace/hspace as fractions). Without this the script
+# dies at the first call and writes nothing.
+def _layout_set(fig, **kw):
+    getter = getattr(fig, "get_layout_engine", None)
+    if getter is not None:
+        eng = getter()
+        if eng is not None:
+            eng.set(**kw)
+            return
+    setter = getattr(fig, "set_constrained_layout_pads", None)
+    if setter is not None:
+        try:
+            setter(**kw)
+        except Exception:
+            pass
+
+_layout_set(fig, w_pad=0.03, h_pad=0.03, wspace=0.03, hspace=0.02)
 if COMPACT:
     # No room for a legend row: small keys inside the first and last panels, in the area that is
     # empty after the migration (a long migration window in those two would collide with them).
-    fig.get_layout_engine().set(w_pad=0.015, h_pad=0.015, wspace=0.02, hspace=0.03)
+    _layout_set(fig, w_pad=0.015, h_pad=0.015, wspace=0.02, hspace=0.03)
     GREY = "#444444"
     ikw = dict(frameon=False, fontsize=FS_TICK, handlelength=1.5, handletextpad=0.4, labelspacing=0.2, borderaxespad=0.2, borderpad=0)
     last = len(PANELS) - 1
@@ -272,7 +317,19 @@ elif spare:
     fig.legend(handles=handles, loc="center", bbox_to_anchor=(cx, cy), ncol=1 if spare == 1 else 2,
                columnspacing=1.6, labelspacing=0.7, **kw).set_in_layout(False)
 else:
-    fig.legend(handles=handles, loc="outside upper center", ncol=3, columnspacing=1.6, labelspacing=0.35, **kw)
-fig.savefig(out, dpi=400)
-if out.endswith(".png"): fig.savefig(out[:-4] + ".pdf")
+    # AqRaft 2026-11-20 COMPAT: the "outside ..." figure-legend locations are matplotlib >= 3.7;
+    # this host has 3.5.1 and raises ValueError, so the grid layout produced no file at all.
+    # Fall back to an equivalent placement above the axes.
+    try:
+        fig.legend(handles=handles, loc="outside upper center", ncol=3, columnspacing=1.6, labelspacing=0.35, **kw)
+    except ValueError:
+        # Anchor ABOVE the axes, not on them: at (0.5, 1.0) the legend landed on the
+        # first row's titles. Nothing is clipped because the save below switches to
+        # bbox_inches="tight" whenever this fallback runs.
+        fig.legend(handles=handles, loc="lower center", bbox_to_anchor=(0.5, 1.005),
+                   ncol=3, columnspacing=1.6, labelspacing=0.35, **kw)
+        globals()["_LEGEND_OUTSIDE_FALLBACK"] = True
+_sv = {"bbox_inches": "tight"} if globals().get("_LEGEND_OUTSIDE_FALLBACK") else {}
+fig.savefig(out, dpi=400, **_sv)
+if out.endswith(".png"): fig.savefig(out[:-4] + ".pdf", **_sv)
 print("wrote", out)

@@ -1,0 +1,29 @@
+== S10  kills: redis3 at +0.00
+  sg4: failure detection (election timeout) -> pre-candidate                      +0.00 ->  +1.14  =  1.14 s
+  sg4: election (pre-vote + vote) -> new leader                                   +1.14 ->  +1.15  =  0.01 s
+  sg4 new leader: INDEX UPDATE of durable data (then serves)                      +1.15 ->  +1.15  =  0.00 s
+  sg4 new leader: probe peers + donor for durable state                           +1.15 ->  +1.25  =  0.10 s
+  sg1: donor decides the roll-forward (re-home / resume plan)                     +1.25 ->  +1.27  =  0.02 s
+  sg1: donor decides the roll-forward (re-home / resume plan)                     +1.25 ->  +1.28  =  0.03 s
+  sg1 re-ship: setup                                                              +1.27 ->  +1.28  =  0.01 s
+  sg1 re-ship: copy donor -> recipient leader                                     +1.28 ->  +1.78  =  0.51 s
+  sg4 re-ship: replication leader -> F1                                           +1.41 ->  +1.91  =  0.50 s
+  sg4 re-ship: INDEX UPDATE (leader merge, gated on F1 holding each block)        +1.41 ->  +1.91  =  0.51 s
+  sg1 re-ship: durable -> TXN_DONE + NARROW                                       +1.92 ->  +1.93  =  0.01 s
+  sg1 re-ship: setup                                                              +1.97 ->  +2.00  =  0.03 s
+  sg1 re-ship: copy donor -> recipient leader                                     +2.00 ->  +2.51  =  0.50 s
+  sg4 re-ship: replication leader -> F1                                           +2.13 ->  +2.64  =  0.51 s
+  sg4 re-ship: INDEX UPDATE (leader merge, gated on F1 holding each block)        +2.13 ->  +2.64  =  0.51 s
+  sg1 re-ship: durable -> TXN_DONE + NARROW                                       +2.66 ->  +2.67  =  0.01 s
+  sg1 re-ship: setup                                                              +2.69 ->  +3.02  =  0.33 s
+  sg1 re-ship: copy donor -> recipient leader                                     +3.02 ->  +3.52  =  0.50 s
+  sg4 re-ship: replication leader -> F1                                           +3.35 ->  +3.85  =  0.50 s
+  sg4 re-ship: INDEX UPDATE (leader merge, gated on F1 holding each block)        +3.35 ->  +3.85  =  0.51 s
+  sg1 re-ship: durable -> TXN_DONE + NARROW                                       +3.86 ->  +3.86  =  0.00 s
+  sg4 new leader: rebuild replication chain (dead-peer connect timeout)           +1.15 ->  +1.27  =  0.12 s
+  CLIENT pair A keys in flight (29 keys): outage median (typical -0.10 -> +2.01)  +0.00 ->  +2.01  =  2.01 s
+  CLIENT pair A keys in flight (29 keys): outage max                              +0.00 ->  +2.61  =  2.61 s
+  CLIENT pair A keys in flight: served again (median key)                         +0.00 ->  +2.01  =  2.01 s
+  CLIENT unaffected keys: outage median (probe threads stuck on dead keys)        +0.00 ->  +0.18  =  0.18 s
+  CLIENT unaffected keys: outage max                                              +0.00 ->  +2.37  =  2.37 s
+wrote bd/VD_S10_005.png

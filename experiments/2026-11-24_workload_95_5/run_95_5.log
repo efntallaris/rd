@@ -1,0 +1,32 @@
+[95/5] cluster free at 2026-11-24T16:07:12Z
+
+########## 95/5 CRASH SUITE: mode=deep  16:07:12 ##########
+[setup 16:07:17] cluster ready (redis, redisraft, ycsb, workloads, lincheck present and built from the current source)
+---- deep summary ----
+2026-11-24T16:14:00Z HEALTHY q=yes rc=0 OVERALL: PASS | linearizable keys=200  VIOLATING keys=0  timed-out keys=0  lost-write keys=0 | migration=PASS crashes=PASS replicas=PASS donors=PASS bulk=PASS  /tmp/lincheck/spread_crash_deep_955/HEALTHY_qyes_20261124_160717
+2026-11-24T16:20:46Z S1 q=yes rc=0 OVERALL: PASS | linearizable keys=200  VIOLATING keys=0  timed-out keys=0  lost-write keys=0 | migration=PASS crashes=PASS replicas=PASS donors=PASS bulk=PASS  /tmp/lincheck/spread_crash_deep_955/S1_qyes_20261124_161400
+2026-11-24T16:27:23Z S2 q=yes rc=0 OVERALL: PASS | linearizable keys=200  VIOLATING keys=0  timed-out keys=0  lost-write keys=0 | migration=PASS crashes=PASS replicas=PASS donors=PASS bulk=PASS  /tmp/lincheck/spread_crash_deep_955/S2_qyes_20261124_162046
+2026-11-24T16:34:02Z S5 q=yes rc=0 OVERALL: PASS | linearizable keys=200  VIOLATING keys=0  timed-out keys=0  lost-write keys=0 | migration=PASS crashes=PASS replicas=PASS donors=PASS bulk=PASS  /tmp/lincheck/spread_crash_deep_955/S5_qyes_20261124_162723
+2026-11-24T16:40:46Z S10 q=yes rc=0 OVERALL: PASS | linearizable keys=200  VIOLATING keys=0  timed-out keys=0  lost-write keys=0 | migration=PASS crashes=PASS replicas=PASS donors=PASS bulk=PASS  /tmp/lincheck/spread_crash_deep_955/S10_qyes_20261124_163402
+2026-11-24T16:47:27Z S11 q=yes rc=0 OVERALL: PASS | linearizable keys=200  VIOLATING keys=0  timed-out keys=0  lost-write keys=0 | migration=PASS crashes=PASS replicas=PASS donors=PASS bulk=PASS  /tmp/lincheck/spread_crash_deep_955/S11_qyes_20261124_164046
+2026-11-24T16:54:11Z S12 q=yes rc=0 OVERALL: PASS | linearizable keys=200  VIOLATING keys=0  timed-out keys=0  lost-write keys=0 | migration=PASS crashes=PASS replicas=PASS donors=PASS bulk=PASS  /tmp/lincheck/spread_crash_deep_955/S12_qyes_20261124_164727
+
+[95/5] crash suite finished 2026-11-24T16:54:13Z
+[95/5] cluster free at 2026-11-24T16:54:13Z
+
+==================================================================
+[95/5] D3_r1  mode=deep  16:54:13
+==================================================================
+[setup 16:54:18] cluster ready (redis, redisraft, ycsb, workloads, lincheck present and built from the current source)
+FULL           (first TXN_START -> last TXN_DONE):   7.00s   [09:58:15.672 -> 09:58:22.675]
+[95/5]   D3_r1 rc=0
+
+==================================================================
+[95/5] D5_r1  mode=deep  17:01:00
+==================================================================
+[setup 17:01:05] cluster ready (redis, redisraft, ycsb, workloads, lincheck present and built from the current source)
+FULL           (first TXN_START -> last TXN_DONE):   7.75s   [10:05:09.864 -> 10:05:17.617]
+[95/5]   D5_r1 rc=0
+
+[95/5] 3-vs-5 arms finished 2026-11-24T17:07:56Z
+[95/5] ALL CAMPAIGNS DONE 2026-11-24T17:07:56Z

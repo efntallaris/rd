@@ -1,0 +1,39 @@
+[run] start 2026-11-19T18:10:24Z  arms: S3 S5  reps=2  mode=pairwise
+
+==================================================================
+[run] S3_r1  mode=pairwise  18:10:24
+==================================================================
+[setup 18:10:29] cluster ready (redis, redisraft, ycsb, workloads, lincheck present and built from the current source)
+[run]   mode=pairwise rc=0
+[run]   args=-e raft_election_timeout=500 -e @/users/entall/rd/ansible/experiments/custom_scaleout_3to6/topology_spread3.yml -e ycsb_preconnect=10.10.1.4:8000,10.10.1.5:8000,10.10.1.6:8000,10.10.1.7:8001,10.10.1.8:8001,10.10.1.9:8001,10.10.1.10:8002,10.10.1.4:8002,10.10.1.5:8002
+[run]   [lin 18:16:51] OVERALL: PASS (lincheck rc=0, postcheck rc=0)
+[run]     COLD-EXCLUDED  (sg1 FLIPPING -> last donor DONE) :   8.50s   [11:14:25.902 -> 11:14:34.401]
+
+==================================================================
+[run] S5_r1  mode=pairwise  18:16:51
+==================================================================
+[setup 18:16:56] cluster ready (redis, redisraft, ycsb, workloads, lincheck present and built from the current source)
+[run]   mode=pairwise rc=0
+[run]   args=-e raft_election_timeout=500 -e @/users/entall/rd/ansible/experiments/custom_scaleout_3to6/topology_spread5.yml -e ycsb_preconnect=10.10.1.4:8000,10.10.1.5:8000,10.10.1.6:8000,10.10.1.9:8000,10.10.1.10:8000,10.10.1.7:8001,10.10.1.8:8001,10.10.1.9:8001,10.10.1.10:8002,10.10.1.4:8002,10.10.1.5:8002
+[run]   [lin 18:23:24] OVERALL: PASS (lincheck rc=0, postcheck rc=0)
+[run]     COLD-EXCLUDED  (sg1 FLIPPING -> last donor DONE) :  10.76s   [11:21:00.532 -> 11:21:11.293]
+
+==================================================================
+[run] S3_r2  mode=pairwise  18:23:24
+==================================================================
+[setup 18:23:29] cluster ready (redis, redisraft, ycsb, workloads, lincheck present and built from the current source)
+[run]   mode=pairwise rc=0
+[run]   args=-e raft_election_timeout=500 -e @/users/entall/rd/ansible/experiments/custom_scaleout_3to6/topology_spread3.yml -e ycsb_preconnect=10.10.1.4:8000,10.10.1.5:8000,10.10.1.6:8000,10.10.1.7:8001,10.10.1.8:8001,10.10.1.9:8001,10.10.1.10:8002,10.10.1.4:8002,10.10.1.5:8002
+[run]   [lin 18:29:56] OVERALL: PASS (lincheck rc=0, postcheck rc=0)
+[run]     COLD-EXCLUDED  (sg1 FLIPPING -> last donor DONE) :   8.51s   [11:27:26.407 -> 11:27:34.919]
+
+==================================================================
+[run] S5_r2  mode=pairwise  18:29:57
+==================================================================
+[setup 18:30:02] cluster ready (redis, redisraft, ycsb, workloads, lincheck present and built from the current source)
+[run]   mode=pairwise rc=0
+[run]   args=-e raft_election_timeout=500 -e @/users/entall/rd/ansible/experiments/custom_scaleout_3to6/topology_spread5.yml -e ycsb_preconnect=10.10.1.4:8000,10.10.1.5:8000,10.10.1.6:8000,10.10.1.9:8000,10.10.1.10:8000,10.10.1.7:8001,10.10.1.8:8001,10.10.1.9:8001,10.10.1.10:8002,10.10.1.4:8002,10.10.1.5:8002
+[run]   [lin 18:36:30] OVERALL: PASS (lincheck rc=0, postcheck rc=0)
+[run]     COLD-EXCLUDED  (sg1 FLIPPING -> last donor DONE) :  10.81s   [11:34:06.272 -> 11:34:17.080]
+
+[run] finished 2026-11-19T18:36:30Z

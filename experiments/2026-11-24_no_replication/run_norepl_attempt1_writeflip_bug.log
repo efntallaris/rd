@@ -1,0 +1,9 @@
+[norepl] cluster free at 2026-11-24T20:20:13Z
+
+########## NO-REPLICATION HEALTHY: mode=deep  20:20:13 ##########
+[norepl] topology=topology_norepl.yml (1 node per shardgroup)  preconnect=10.10.1.4:8000,10.10.1.7:8001,10.10.1.10:8002
+[setup 20:20:18] cluster ready (redis, redisraft, ycsb, workloads, lincheck present and built from the current source)
+---- summary ----
+2026-11-24T20:34:25Z HEALTHY q=yes rc=1 OVERALL: FAIL | linearizable keys=200  VIOLATING keys=0  timed-out keys=0  lost-write keys=0 | migration=FAIL crashes=PASS replicas=PASS donors=PASS bulk=FAIL  /tmp/lincheck/norepl_deep/HEALTHY_qyes_20261124_202018
+
+[norepl] finished 2026-11-24T20:34:26Z

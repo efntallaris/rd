@@ -1,0 +1,25 @@
+[why] cluster free at 2026-11-26T14:05:33Z
+
+########## WHY N50: topo=topology_norepl.yml workload=workloada_lin_quick_uniform quorum_reads=no  14:05:33 ##########
+[setup 14:05:38] cluster ready (redis, redisraft, ycsb, workloads, lincheck present and built from the current source)
+---- N50 ----
+[why]   arm=N50 rc=0
+[why]   topology=topology_norepl.yml
+[why]   workload=workloada_lin_quick_uniform
+[why]   quorum_reads=no
+[why]   preconnect=10.10.1.4:8000,10.10.1.7:8001,10.10.1.10:8002
+[why]   args=-e raft_election_timeout=500 -e @/users/entall/rd/ansible/experiments/custom_scaleout_3to6/topology_norepl.yml -e ycsb_preconnect=10.10.1.4:8000,10.10.1.7:8001,10.10.1.10:8002 -e scaleout_depth=2 -e ycsb_measurementtype=timeseries+hdrhistogram -e ycsb_hdr_percentiles=50,90,95,99,99.9,99.99 -e ycsb_hdr_fileoutput=true
+[why]   [lin 14:11:46] OVERALL: PASS (lincheck rc=0, postcheck rc=0)
+[why]   linearizable keys=200  VIOLATING keys=0  timed-out keys=0  lost-write keys=0
+[why]     COLD-EXCLUDED  (sg1 FLIPPING -> last donor DONE) :   7.16s   [07:08:49.639 -> 07:08:56.795]
+[why]     FULL           (first TXN_START -> last TXN_DONE):   7.04s   [07:08:49.593 -> 07:08:56.635]
+[why]   THROUGHPUT kops/s (sum over 2 clients)   before 181.3 (n=10)   dip 174.6   after 334.9 (n=15)   mig 7.16 s
+[why]   MEAN LATENCY ms (mix- and throughput-weighted)     before 4.41            peak 4.57   after 2.39
+[why]     ycsb0   READ 6412881 (50.0%)  UPDATE 6415440 (50.0%)   overall 142320.70908768193 ops/s
+[why]             READ   p50 1.13  p90 5.62  p95 7.29  p99 10.62  p99.9 16.91  p99.99 22.69
+[why]             UPDATE p50 1.81  p90 9.49  p95 11.85  p99 16.17  p99.9 25.25  p99.99 33.02
+[why]     ycsb1   READ 6426648 (50.0%)  UPDATE 6428238 (50.0%)   overall 142560.42847162928 ops/s
+[why]             READ   p50 1.13  p90 5.61  p95 7.27  p99 10.60  p99.9 17.09  p99.99 23.10
+[why]             UPDATE p50 1.81  p90 9.49  p95 11.84  p99 16.16  p99.9 25.44  p99.99 33.38
+
+[why] finished 2026-11-26T14:11:47Z

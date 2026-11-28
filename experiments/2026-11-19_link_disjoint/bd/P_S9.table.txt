@@ -1,0 +1,21 @@
+== S9  kills: redis0 at +0.00, redis6 at +0.01
+  sg1: failure detection (election timeout) -> pre-candidate                      +0.00 ->  +1.80  =  1.80 s
+  sg1: election (pre-vote + vote) -> new leader                                   +1.80 ->  +2.05  =  0.25 s
+  sg5: failure detection (election timeout) -> pre-candidate                      +0.00 ->  +1.25  =  1.25 s
+  sg5: election (pre-vote + vote) -> new leader                                   +1.25 ->  +1.25  =  0.00 s
+  sg1: donor decides the roll-forward (re-home / resume plan)                     +2.05 ->  +2.05  =  0.00 s
+  sg1 re-ship: setup                                                              +2.05 ->  +2.06  =  0.01 s
+  sg1 re-ship: copy donor -> recipient leader                                     +2.06 ->  +2.59  =  0.52 s
+  sg4 re-ship: replication leader -> F1                                           +2.20 ->  +2.70  =  0.50 s
+  sg4 re-ship: INDEX UPDATE (leader merge, gated on F1 holding each block)        +2.20 ->  +2.70  =  0.50 s
+  sg1 re-ship: durable -> TXN_DONE + NARROW                                       +2.72 ->  +2.74  =  0.02 s
+  sg5 new leader: rebuild replication chain (dead-peer connect timeout)           +4.89 ->  +4.90  =  0.01 s
+  CLIENT pair A keys in flight (13 keys): outage median (typical -0.05 -> +0.22)  +0.00 ->  +0.22  =  0.22 s
+  CLIENT pair A keys in flight (13 keys): outage max                              +0.00 ->  +2.35  =  2.35 s
+  CLIENT pair A keys in flight: served again (median key)                         +0.00 ->  +0.22  =  0.22 s
+  CLIENT pair A keys on donor (54 keys): outage median (typical -0.11 -> +2.13)   +0.00 ->  +2.13  =  2.13 s
+  CLIENT pair A keys on donor (54 keys): outage max                               +0.00 ->  +2.59  =  2.59 s
+  CLIENT pair A keys on donor: served again (median key)                          +0.00 ->  +2.13  =  2.13 s
+  CLIENT unaffected keys: outage median (probe threads stuck on dead keys)        +0.00 ->  +0.14  =  0.14 s
+  CLIENT unaffected keys: outage max                                              +0.00 ->  +2.26  =  2.26 s
+wrote /users/entall/rd/experiments/2026-11-19_link_disjoint/bd/P_S9.png

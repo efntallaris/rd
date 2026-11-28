@@ -1,0 +1,4 @@
+mode=deep rc=0
+args=-e raft_election_timeout=500 -e @/users/entall/rd/ansible/experiments/custom_scaleout_3to6/topology_spread5.yml -e ycsb_preconnect=10.10.1.4:8000,10.10.1.5:8000,10.10.1.6:8000,10.10.1.9:8000,10.10.1.10:8000,10.10.1.7:8001,10.10.1.8:8001,10.10.1.9:8001,10.10.1.10:8002,10.10.1.4:8002,10.10.1.5:8002
+[lin 19:59:44] OVERALL: FAIL (lincheck rc=1, postcheck rc=0)
+  COLD-EXCLUDED  (sg1 FLIPPING -> last donor DONE) :   7.82s   [12:57:12.110 -> 12:57:19.932]

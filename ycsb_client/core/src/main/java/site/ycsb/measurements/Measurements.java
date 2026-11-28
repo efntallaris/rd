@@ -37,6 +37,7 @@ public class Measurements {
     HDRHISTOGRAM_AND_HISTOGRAM,
     HDRHISTOGRAM_AND_RAW,
     TIMESERIES,
+    TIMESERIES_AND_HDRHISTOGRAM,
     RAW
   }
 
@@ -98,6 +99,10 @@ public class Measurements {
     case "timeseries":
       measurementType = MeasurementType.TIMESERIES;
       break;
+    case "timeseries+hdrhistogram":
+    case "hdrhistogram+timeseries":
+      measurementType = MeasurementType.TIMESERIES_AND_HDRHISTOGRAM;
+      break;
     case "raw":
       measurementType = MeasurementType.RAW;
       break;
@@ -137,6 +142,25 @@ public class Measurements {
           new OneMeasurementRaw("Raw" + name, props));
     case TIMESERIES:
       return new OneMeasurementTimeSeries(name, props);
+    case TIMESERIES_AND_HDRHISTOGRAM:
+      // Percentiles WITHOUT changing the one-per-second status line. Every plotting and CSV
+      // script under experiments/ pulls "[<OP> AverageLatency(us)=...]" out of that line, and
+      // TwoInOneMeasurement.getSummary() would append the Hdr summary after a '\n', which
+      // splits one second's status across two physical lines and loses the association. So the
+      // status summary comes from the timeseries half alone, byte-identical to
+      // measurementtype=timeseries; the Hdr half still has its getSummary() called (discarded)
+      // because that is what rotates an interval into the .hdr log and accumulates the total.
+      // Its export lands under "Hdr<OP>", so it adds percentiles without colliding with the
+      // "[<OP>], AverageLatency(us)" keys the existing parsers read.
+      final OneMeasurement ts = new OneMeasurementTimeSeries(name, props);
+      final OneMeasurement hdr = new OneMeasurementHdrHistogram("Hdr" + name, props);
+      return new TwoInOneMeasurement(name, ts, hdr) {
+        @Override
+        public String getSummary() {
+          hdr.getSummary();
+          return ts.getSummary();
+        }
+      };
     case RAW:
       return new OneMeasurementRaw(name, props);
     default:

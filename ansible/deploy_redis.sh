@@ -9,4 +9,6 @@ done
 cd $R/ansible
 sudo ansible-playbook -i inventory_scale3to6.ini tasks/teardown/kill_processes.yml > /dev/null 2>&1
 sudo ansible-playbook -i inventory_scale3to6.ini tasks/build/build_redis_custom.yml -e redis_variant=custom 2>&1 | grep -aE 'error:|fatal|FAILED|ok=' | cut -c1-200
-for h in redis0 redis1 redis2 redis3 redis4 redis5; do echo "$h $(sudo ssh $h 'md5sum /users/entall/rd/redis_bin/bin/redis-server | cut -c1-12')"; done
+H="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# Derived from $INVENTORY (2026-11-19); was a literal redis0..redis5.
+for h in ${REDIS_HOSTS:-$(python3 -I "$H/inv_hosts.py" "$H/${INVENTORY:-inventory_scale3to6.ini}" redis_nodes)}; do echo "$h $(sudo ssh $h 'md5sum /users/entall/rd/redis_bin/bin/redis-server | cut -c1-12')"; done

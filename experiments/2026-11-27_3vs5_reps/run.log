@@ -1,0 +1,136 @@
+[3v5] cluster free at 2026-11-27T14:42:57Z
+[3v5] arms: S3 S5 D3 D5   reps: 3   12 runs
+
+==================================================================
+[3v5] S3_r1  mode=pairwise  14:42:57
+==================================================================
+[setup 14:43:02] cluster ready (redis, redisraft, ycsb, workloads, lincheck present and built from the current source)
+[3v5]   arm=S3 rep=1 mode=pairwise rc=0
+[3v5]   args=-e raft_election_timeout=500 -e @/users/entall/rd/ansible/experiments/custom_scaleout_3to6/topology_spread3.yml -e ycsb_preconnect=10.10.1.4:8000,10.10.1.5:8000,10.10.1.6:8000,10.10.1.7:8001,10.10.1.8:8001,10.10.1.9:8001,10.10.1.10:8002,10.10.1.4:8002,10.10.1.5:8002
+[3v5]   [lin 14:50:11] OVERALL: PASS (lincheck rc=0, postcheck rc=0)
+[3v5]   linearizable keys=200  VIOLATING keys=0  timed-out keys=0  lost-write keys=0
+[3v5]     COLD-EXCLUDED  (sg1 FLIPPING -> last donor DONE) :   8.56s   [07:47:00.065 -> 07:47:08.622]
+[3v5]     FULL           (first TXN_START -> last TXN_DONE):   8.58s   [07:47:00.044 -> 07:47:08.620]
+
+==================================================================
+[3v5] S5_r1  mode=pairwise  14:50:11
+==================================================================
+[setup 14:50:16] cluster ready (redis, redisraft, ycsb, workloads, lincheck present and built from the current source)
+[3v5]   arm=S5 rep=1 mode=pairwise rc=0
+[3v5]   args=-e raft_election_timeout=500 -e @/users/entall/rd/ansible/experiments/custom_scaleout_3to6/topology_spread5.yml -e ycsb_preconnect=10.10.1.4:8000,10.10.1.5:8000,10.10.1.6:8000,10.10.1.9:8000,10.10.1.10:8000,10.10.1.7:8001,10.10.1.8:8001,10.10.1.9:8001,10.10.1.10:8002,10.10.1.4:8002,10.10.1.5:8002
+[3v5]   [lin 14:57:26] OVERALL: PASS (lincheck rc=0, postcheck rc=0)
+[3v5]   linearizable keys=200  VIOLATING keys=0  timed-out keys=0  lost-write keys=0
+[3v5]     COLD-EXCLUDED  (sg1 FLIPPING -> last donor DONE) :  10.62s   [07:54:21.724 -> 07:54:32.340]
+[3v5]     FULL           (first TXN_START -> last TXN_DONE):  10.64s   [07:54:21.700 -> 07:54:32.338]
+
+==================================================================
+[3v5] D3_r1  mode=deep  14:57:27
+==================================================================
+[setup 14:57:31] cluster ready (redis, redisraft, ycsb, workloads, lincheck present and built from the current source)
+[3v5]   arm=D3 rep=1 mode=deep rc=0
+[3v5]   args=-e raft_election_timeout=500 -e @/users/entall/rd/ansible/experiments/custom_scaleout_3to6/topology_spread3.yml -e ycsb_preconnect=10.10.1.4:8000,10.10.1.5:8000,10.10.1.6:8000,10.10.1.7:8001,10.10.1.8:8001,10.10.1.9:8001,10.10.1.10:8002,10.10.1.4:8002,10.10.1.5:8002 -e scaleout_depth=2
+[3v5]   [lin 15:04:40] OVERALL: PASS (lincheck rc=0, postcheck rc=0)
+[3v5]   linearizable keys=200  VIOLATING keys=0  timed-out keys=0  lost-write keys=0
+[3v5]     COLD-EXCLUDED  (sg1 FLIPPING -> last donor DONE) :   7.07s   [08:01:29.363 -> 08:01:36.434]
+[3v5]     FULL           (first TXN_START -> last TXN_DONE):   7.08s   [08:01:29.347 -> 08:01:36.429]
+
+==================================================================
+[3v5] D5_r1  mode=deep  15:04:40
+==================================================================
+[setup 15:04:45] cluster ready (redis, redisraft, ycsb, workloads, lincheck present and built from the current source)
+[3v5]   arm=D5 rep=1 mode=deep rc=0
+[3v5]   args=-e raft_election_timeout=500 -e @/users/entall/rd/ansible/experiments/custom_scaleout_3to6/topology_spread5.yml -e ycsb_preconnect=10.10.1.4:8000,10.10.1.5:8000,10.10.1.6:8000,10.10.1.9:8000,10.10.1.10:8000,10.10.1.7:8001,10.10.1.8:8001,10.10.1.9:8001,10.10.1.10:8002,10.10.1.4:8002,10.10.1.5:8002 -e scaleout_depth=3
+[3v5]   [lin 15:11:58] OVERALL: PASS (lincheck rc=0, postcheck rc=0)
+[3v5]   linearizable keys=200  VIOLATING keys=0  timed-out keys=0  lost-write keys=0
+[3v5]     COLD-EXCLUDED  (sg1 FLIPPING -> last donor DONE) :   7.75s   [08:08:50.716 -> 08:08:58.466]
+[3v5]     FULL           (first TXN_START -> last TXN_DONE):   7.76s   [08:08:50.701 -> 08:08:58.465]
+
+==================================================================
+[3v5] S3_r2  mode=pairwise  15:11:58
+==================================================================
+[setup 15:12:03] cluster ready (redis, redisraft, ycsb, workloads, lincheck present and built from the current source)
+[3v5]   arm=S3 rep=2 mode=pairwise rc=0
+[3v5]   args=-e raft_election_timeout=500 -e @/users/entall/rd/ansible/experiments/custom_scaleout_3to6/topology_spread3.yml -e ycsb_preconnect=10.10.1.4:8000,10.10.1.5:8000,10.10.1.6:8000,10.10.1.7:8001,10.10.1.8:8001,10.10.1.9:8001,10.10.1.10:8002,10.10.1.4:8002,10.10.1.5:8002
+[3v5]   [lin 15:19:09] OVERALL: PASS (lincheck rc=0, postcheck rc=0)
+[3v5]   linearizable keys=200  VIOLATING keys=0  timed-out keys=0  lost-write keys=0
+[3v5]     COLD-EXCLUDED  (sg1 FLIPPING -> last donor DONE) :   8.53s   [08:16:01.263 -> 08:16:09.795]
+[3v5]     FULL           (first TXN_START -> last TXN_DONE):   8.55s   [08:16:01.244 -> 08:16:09.792]
+
+==================================================================
+[3v5] S5_r2  mode=pairwise  15:19:10
+==================================================================
+[setup 15:19:15] cluster ready (redis, redisraft, ycsb, workloads, lincheck present and built from the current source)
+[3v5]   arm=S5 rep=2 mode=pairwise rc=0
+[3v5]   args=-e raft_election_timeout=500 -e @/users/entall/rd/ansible/experiments/custom_scaleout_3to6/topology_spread5.yml -e ycsb_preconnect=10.10.1.4:8000,10.10.1.5:8000,10.10.1.6:8000,10.10.1.9:8000,10.10.1.10:8000,10.10.1.7:8001,10.10.1.8:8001,10.10.1.9:8001,10.10.1.10:8002,10.10.1.4:8002,10.10.1.5:8002
+[3v5]   [lin 15:26:26] OVERALL: PASS (lincheck rc=0, postcheck rc=0)
+[3v5]   linearizable keys=200  VIOLATING keys=0  timed-out keys=0  lost-write keys=0
+[3v5]     COLD-EXCLUDED  (sg1 FLIPPING -> last donor DONE) :  10.75s   [08:23:19.749 -> 08:23:30.498]
+[3v5]     FULL           (first TXN_START -> last TXN_DONE):  10.77s   [08:23:19.722 -> 08:23:30.496]
+
+==================================================================
+[3v5] D3_r2  mode=deep  15:26:27
+==================================================================
+[setup 15:26:32] cluster ready (redis, redisraft, ycsb, workloads, lincheck present and built from the current source)
+[3v5]   arm=D3 rep=2 mode=deep rc=0
+[3v5]   args=-e raft_election_timeout=500 -e @/users/entall/rd/ansible/experiments/custom_scaleout_3to6/topology_spread3.yml -e ycsb_preconnect=10.10.1.4:8000,10.10.1.5:8000,10.10.1.6:8000,10.10.1.7:8001,10.10.1.8:8001,10.10.1.9:8001,10.10.1.10:8002,10.10.1.4:8002,10.10.1.5:8002 -e scaleout_depth=2
+[3v5]   [lin 15:33:43] OVERALL: PASS (lincheck rc=0, postcheck rc=0)
+[3v5]   linearizable keys=200  VIOLATING keys=0  timed-out keys=0  lost-write keys=0
+[3v5]     COLD-EXCLUDED  (sg1 FLIPPING -> last donor DONE) :   7.03s   [08:30:29.524 -> 08:30:36.559]
+[3v5]     FULL           (first TXN_START -> last TXN_DONE):   7.06s   [08:30:29.498 -> 08:30:36.557]
+
+==================================================================
+[3v5] D5_r2  mode=deep  15:33:43
+==================================================================
+[setup 15:33:48] cluster ready (redis, redisraft, ycsb, workloads, lincheck present and built from the current source)
+[3v5]   arm=D5 rep=2 mode=deep rc=0
+[3v5]   args=-e raft_election_timeout=500 -e @/users/entall/rd/ansible/experiments/custom_scaleout_3to6/topology_spread5.yml -e ycsb_preconnect=10.10.1.4:8000,10.10.1.5:8000,10.10.1.6:8000,10.10.1.9:8000,10.10.1.10:8000,10.10.1.7:8001,10.10.1.8:8001,10.10.1.9:8001,10.10.1.10:8002,10.10.1.4:8002,10.10.1.5:8002 -e scaleout_depth=3
+[3v5]   [lin 15:41:06] OVERALL: PASS (lincheck rc=0, postcheck rc=0)
+[3v5]   linearizable keys=200  VIOLATING keys=0  timed-out keys=0  lost-write keys=0
+[3v5]     COLD-EXCLUDED  (sg1 FLIPPING -> last donor DONE) :   7.79s   [08:37:53.451 -> 08:38:01.237]
+[3v5]     FULL           (first TXN_START -> last TXN_DONE):   7.80s   [08:37:53.437 -> 08:38:01.236]
+
+==================================================================
+[3v5] S3_r3  mode=pairwise  15:41:07
+==================================================================
+[setup 15:41:12] cluster ready (redis, redisraft, ycsb, workloads, lincheck present and built from the current source)
+[3v5]   arm=S3 rep=3 mode=pairwise rc=0
+[3v5]   args=-e raft_election_timeout=500 -e @/users/entall/rd/ansible/experiments/custom_scaleout_3to6/topology_spread3.yml -e ycsb_preconnect=10.10.1.4:8000,10.10.1.5:8000,10.10.1.6:8000,10.10.1.7:8001,10.10.1.8:8001,10.10.1.9:8001,10.10.1.10:8002,10.10.1.4:8002,10.10.1.5:8002
+[3v5]   [lin 15:48:23] OVERALL: PASS (lincheck rc=0, postcheck rc=0)
+[3v5]   linearizable keys=200  VIOLATING keys=0  timed-out keys=0  lost-write keys=0
+[3v5]     COLD-EXCLUDED  (sg1 FLIPPING -> last donor DONE) :   8.51s   [08:45:09.638 -> 08:45:18.143]
+[3v5]     FULL           (first TXN_START -> last TXN_DONE):   8.53s   [08:45:09.612 -> 08:45:18.140]
+
+==================================================================
+[3v5] S5_r3  mode=pairwise  15:48:24
+==================================================================
+[setup 15:48:29] cluster ready (redis, redisraft, ycsb, workloads, lincheck present and built from the current source)
+[3v5]   arm=S5 rep=3 mode=pairwise rc=0
+[3v5]   args=-e raft_election_timeout=500 -e @/users/entall/rd/ansible/experiments/custom_scaleout_3to6/topology_spread5.yml -e ycsb_preconnect=10.10.1.4:8000,10.10.1.5:8000,10.10.1.6:8000,10.10.1.9:8000,10.10.1.10:8000,10.10.1.7:8001,10.10.1.8:8001,10.10.1.9:8001,10.10.1.10:8002,10.10.1.4:8002,10.10.1.5:8002
+[3v5]   [lin 15:55:36] OVERALL: PASS (lincheck rc=0, postcheck rc=0)
+[3v5]   linearizable keys=200  VIOLATING keys=0  timed-out keys=0  lost-write keys=0
+[3v5]     COLD-EXCLUDED  (sg1 FLIPPING -> last donor DONE) :  10.63s   [08:52:34.812 -> 08:52:45.447]
+[3v5]     FULL           (first TXN_START -> last TXN_DONE):  10.65s   [08:52:34.789 -> 08:52:45.443]
+
+==================================================================
+[3v5] D3_r3  mode=deep  15:55:37
+==================================================================
+[setup 15:55:42] cluster ready (redis, redisraft, ycsb, workloads, lincheck present and built from the current source)
+[3v5]   arm=D3 rep=3 mode=deep rc=0
+[3v5]   args=-e raft_election_timeout=500 -e @/users/entall/rd/ansible/experiments/custom_scaleout_3to6/topology_spread3.yml -e ycsb_preconnect=10.10.1.4:8000,10.10.1.5:8000,10.10.1.6:8000,10.10.1.7:8001,10.10.1.8:8001,10.10.1.9:8001,10.10.1.10:8002,10.10.1.4:8002,10.10.1.5:8002 -e scaleout_depth=2
+[3v5]   [lin 16:02:47] OVERALL: PASS (lincheck rc=0, postcheck rc=0)
+[3v5]   linearizable keys=200  VIOLATING keys=0  timed-out keys=0  lost-write keys=0
+[3v5]     COLD-EXCLUDED  (sg1 FLIPPING -> last donor DONE) :   7.02s   [08:59:40.028 -> 08:59:47.049]
+[3v5]     FULL           (first TXN_START -> last TXN_DONE):   7.04s   [08:59:40.011 -> 08:59:47.047]
+
+==================================================================
+[3v5] D5_r3  mode=deep  16:02:48
+==================================================================
+[setup 16:02:53] cluster ready (redis, redisraft, ycsb, workloads, lincheck present and built from the current source)
+[3v5]   arm=D5 rep=3 mode=deep rc=0
+[3v5]   args=-e raft_election_timeout=500 -e @/users/entall/rd/ansible/experiments/custom_scaleout_3to6/topology_spread5.yml -e ycsb_preconnect=10.10.1.4:8000,10.10.1.5:8000,10.10.1.6:8000,10.10.1.9:8000,10.10.1.10:8000,10.10.1.7:8001,10.10.1.8:8001,10.10.1.9:8001,10.10.1.10:8002,10.10.1.4:8002,10.10.1.5:8002 -e scaleout_depth=3
+[3v5]   [lin 16:10:12] OVERALL: PASS (lincheck rc=0, postcheck rc=0)
+[3v5]   linearizable keys=200  VIOLATING keys=0  timed-out keys=0  lost-write keys=0
+[3v5]     COLD-EXCLUDED  (sg1 FLIPPING -> last donor DONE) :   7.68s   [09:06:58.027 -> 09:07:05.706]
+[3v5]     FULL           (first TXN_START -> last TXN_DONE):   7.70s   [09:06:58.002 -> 09:07:05.702]
+
+[3v5] finished 2026-11-27T16:10:13Z

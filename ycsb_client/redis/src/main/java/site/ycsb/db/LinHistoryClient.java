@@ -184,6 +184,7 @@ public final class LinHistoryClient {
         }
       }
       long inv = System.nanoTime() - t0;
+      long wall = System.currentTimeMillis();   // absolute anchor for inv/ret
       RedisClient.OpResult res;
       try {
         switch (op) {
@@ -206,7 +207,8 @@ public final class LinHistoryClient {
       long ret = System.nanoTime() - t0;
       RedisClient.Outcome oc = (res == null) ? RedisClient.Outcome.UNKNOWN : res.outcome;
       record(proc, key, op, arg, res == null ? null : res.value, oc, inv, ret, "run",
-             res == null ? null : res.src, res == null ? null : res.path);
+             res == null ? null : res.src, res == null ? null : res.path,
+             wall, res == null ? -1L : res.rflags, res == null ? -1 : res.rstate);
       if (oc == RedisClient.Outcome.UNKNOWN && !"get".equals(op)) {
         proc = NEXT_PROC.getAndIncrement();   // the old proc may still be "in flight"
       }
@@ -256,6 +258,16 @@ public final class LinHistoryClient {
     }
   }
 
+  /** The key's cluster slot, so the migration batch that owns it is read off the
+   *  record rather than recomputed from the key afterwards. */
+  private static int slotOf(String key) {
+    try {
+      return JedisClusterCRC16.getSlot(key);
+    } catch (RuntimeException e) {
+      return -1;
+    }
+  }
+
   private static void record(int proc, String key, String op, String arg, String outv,
                              RedisClient.Outcome oc, long inv, long ret, String phase) {
     record(proc, key, op, arg, outv, oc, inv, ret, phase, null);
@@ -276,6 +288,26 @@ public final class LinHistoryClient {
   private static void record(int proc, String key, String op, String arg, String outv,
                              RedisClient.Outcome oc, long inv, long ret, String phase,
                              String src, String path) {
+    record(proc, key, op, arg, outv, oc, inv, ret, phase, src, path, -1L, -1L, -1);
+  }
+
+  /* AqRaft stale-read probe part 3 (2026-11-19). Three more fields, all needed to
+   * diagnose a violation after the fact:
+   *   wall   epoch ms at invocation. inv/ret are System.nanoTime() offsets with no
+   *          fixed origin, so a violating op could not be placed against the donor's
+   *          WRITE_FLIP or the recipient's merge, which the servers log in local wall
+   *          time. Anchoring after the fact from the 3 s INSTR ticks gave +/-2 s on a
+   *          sub-second question and produced a wrong diagnosis on 2026-11-19.
+   *   slot   the key's cluster slot, so the batch that owns it is read off the record
+   *          instead of recomputed.
+   *   flags  the answering reply's slot-meta (bit0 merged here, bit1 tombstoned here)
+   *          and state. This is what the node claimed about its OWN authority: it
+   *          separates "the recipient served a value it had merged" from "the
+   *          recipient served a frozen copy it had no right to answer from". -1 when
+   *          no GetReply produced the answer (writes). */
+  private static void record(int proc, String key, String op, String arg, String outv,
+                             RedisClient.Outcome oc, long inv, long ret, String phase,
+                             String src, String path, long wall, long rflags, int rstate) {
     String status;
     switch (oc) {
     case OK:
@@ -302,7 +334,11 @@ public final class LinHistoryClient {
         .append(",\"ret\":").append(ret)
         .append(",\"phase\":\"").append(phase).append('"')
         .append(",\"src\":").append(jstr(src))
-        .append(",\"path\":").append(jstr(path)).append("}\n");
+        .append(",\"path\":").append(jstr(path))
+        .append(",\"wall\":").append(wall)
+        .append(",\"slot\":").append(slotOf(key))
+        .append(",\"rflags\":").append(rflags)
+        .append(",\"rstate\":").append(rstate).append("}\n");
     synchronized (w) {
       try {
         w.write(b.toString());

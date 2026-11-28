@@ -1,0 +1,367 @@
+/usr/bin/java  -classpath /users/entall/ycsb_client/conf:/users/entall/ycsb_client/lib/HdrHistogram-2.1.12.jar:/users/entall/ycsb_client/lib/core-0.18.0-SNAPSHOT.jar:/users/entall/ycsb_client/lib/htrace-core4-4.1.0-incubating.jar:/users/entall/ycsb_client/lib/jackson-core-asl-1.9.4.jar:/users/entall/ycsb_client/lib/jackson-mapper-asl-1.9.4.jar:/users/entall/ycsb_client/redis-binding/lib/commons-pool2-2.4.2.jar:/users/entall/ycsb_client/redis-binding/lib/jedis-2.9.0.jar:/users/entall/ycsb_client/redis-binding/lib/redis-binding-0.18.0-SNAPSHOT.jar site.ycsb.Client -t -db site.ycsb.db.RedisClient -p redis.host=redis0 -p redis.port=8000 -p redis.cluster=true -P /users/entall/rd/workloads/workloadb_lin_quick_uniform -p status.interval=1 -s -p measurementtype=timeseries+hdrhistogram -p hdrhistogram.percentiles=50,90,95,99,99.9,99.99 -p hdrhistogram.fileoutput=true -p hdrhistogram.output.path=/tmp/ycsb_output_hdr_ -p redis.timeout=10000 -p redis.slotpoll.ms=100 -p redis.preconnect=10.10.1.4:8000,10.10.1.7:8001,10.10.1.10:8002 -threads 400
+Command line: -t -db site.ycsb.db.RedisClient -p redis.host=redis0 -p redis.port=8000 -p redis.cluster=true -P /users/entall/rd/workloads/workloadb_lin_quick_uniform -p status.interval=1 -s -p measurementtype=timeseries+hdrhistogram -p hdrhistogram.percentiles=50,90,95,99,99.9,99.99 -p hdrhistogram.fileoutput=true -p hdrhistogram.output.path=/tmp/ycsb_output_hdr_ -p redis.timeout=10000 -p redis.slotpoll.ms=100 -p redis.preconnect=10.10.1.4:8000,10.10.1.7:8001,10.10.1.10:8002 -threads 400
+YCSB Client 0.18.0-SNAPSHOT
+
+Loading workload...
+Starting test.
+Maximum execution time specified as: 90 secs
+2026-11-25 01:24:23:136 0 sec: 0 operations; est completion in 0 second 
+DBWrapper: report latency for each error is false and specific error codes to track for latency are: []
+[AQRAFT-INSTR] t=1795569863975 fast=0 tryagain=0 twoSided=0 collapse=0 donorMoved=0 || 2sidedDonorLeg: || 2sidedPeerLeg: || writeRedirect:
+2026-11-25 01:24:24:049 1 sec: 0 operations; est completion in 106751991167300 days 15 hours 
+2026-11-25 01:24:25:048 2 sec: 3757 operations; 3757 current ops/sec; est completion in 7 hours 23 minutes [READ AverageLatency(us)=4274.99] [UPDATE AverageLatency(us)=3808.21] 
+2026-11-25 01:24:26:048 3 sec: 117429 operations; 113672 current ops/sec; est completion in 21 minutes [READ AverageLatency(us)=3399.75] [UPDATE AverageLatency(us)=3620.79] 
+[AQRAFT-INSTR] t=1795569866975 fast=208355 tryagain=0 twoSided=0 collapse=0 donorMoved=0 || 2sidedDonorLeg: || 2sidedPeerLeg: || writeRedirect:
+2026-11-25 01:24:27:048 4 sec: 227037 operations; 109608 current ops/sec; est completion in 14 minutes [READ AverageLatency(us)=3633.08] [UPDATE AverageLatency(us)=3784.37] 
+2026-11-25 01:24:28:048 5 sec: 334225 operations; 107188 current ops/sec; est completion in 12 minutes [READ AverageLatency(us)=3709.99] [UPDATE AverageLatency(us)=3926.25] 
+2026-11-25 01:24:29:048 6 sec: 441140 operations; 106915 current ops/sec; est completion in 11 minutes [READ AverageLatency(us)=3728.53] [UPDATE AverageLatency(us)=3931.77] 
+[AQRAFT-INSTR] t=1795569869975 fast=513780 tryagain=0 twoSided=0 collapse=0 donorMoved=0 || 2sidedDonorLeg: || 2sidedPeerLeg: || writeRedirect:
+2026-11-25 01:24:30:048 7 sec: 548527 operations; 107387 current ops/sec; est completion in 10 minutes [READ AverageLatency(us)=3716.21] [UPDATE AverageLatency(us)=3900.1] 
+2026-11-25 01:24:31:048 8 sec: 656691 operations; 108164 current ops/sec; est completion in 10 minutes [READ AverageLatency(us)=3682.85] [UPDATE AverageLatency(us)=3908.31] 
+2026-11-25 01:24:32:048 9 sec: 763724 operations; 107033 current ops/sec; est completion in 9 minutes [READ AverageLatency(us)=3720.53] [UPDATE AverageLatency(us)=3957.55] 
+[AQRAFT-INSTR] t=1795569872975 fast=820045 tryagain=0 twoSided=0 collapse=0 donorMoved=0 || 2sidedDonorLeg: || 2sidedPeerLeg: || writeRedirect:
+2026-11-25 01:24:33:048 10 sec: 870661 operations; 106937 current ops/sec; est completion in 9 minutes [READ AverageLatency(us)=3729.33] [UPDATE AverageLatency(us)=3982.7] 
+2026-11-25 01:24:34:048 11 sec: 978778 operations; 108117 current ops/sec; est completion in 9 minutes [READ AverageLatency(us)=3683.84] [UPDATE AverageLatency(us)=3908.99] 
+2026-11-25 01:24:35:048 12 sec: 1084571 operations; 105793 current ops/sec; est completion in 9 minutes [READ AverageLatency(us)=3760.65] [UPDATE AverageLatency(us)=4029.42] 
+[AQRAFT-INSTR] t=1795569875975 fast=1124311 tryagain=0 twoSided=0 collapse=0 donorMoved=0 || 2sidedDonorLeg: || 2sidedPeerLeg: || writeRedirect:
+2026-11-25 01:24:36:048 13 sec: 1190791 operations; 106220 current ops/sec; est completion in 8 minutes [READ AverageLatency(us)=3750.99] [UPDATE AverageLatency(us)=4061.7] 
+2026-11-25 01:24:37:048 14 sec: 1297765 operations; 106974 current ops/sec; est completion in 8 minutes [READ AverageLatency(us)=3721.17] [UPDATE AverageLatency(us)=3941.17] 
+2026-11-25 01:24:38:048 15 sec: 1404459 operations; 106694 current ops/sec; est completion in 8 minutes [READ AverageLatency(us)=3738.86] [UPDATE AverageLatency(us)=3926.68] 
+[AQRAFT-INSTR] t=1795569878975 fast=1427984 tryagain=0 twoSided=0 collapse=0 donorMoved=0 || 2sidedDonorLeg: || 2sidedPeerLeg: || writeRedirect:
+2026-11-25 01:24:39:048 16 sec: 1510467 operations; 106008 current ops/sec; est completion in 8 minutes [READ AverageLatency(us)=3761.4] [UPDATE AverageLatency(us)=3962.76] 
+2026-11-25 01:24:40:048 17 sec: 1617304 operations; 106837 current ops/sec; est completion in 8 minutes [READ AverageLatency(us)=3734.63] [UPDATE AverageLatency(us)=3973.1] 
+2026-11-25 01:24:41:048 18 sec: 1718400 operations; 101096 current ops/sec; est completion in 8 minutes [READ AverageLatency(us)=3936.88] [UPDATE AverageLatency(us)=4182.54] 
+[AQRAFT-INSTR] t=1795569881975 fast=1726644 tryagain=0 twoSided=0 collapse=0 donorMoved=0 || 2sidedDonorLeg: || 2sidedPeerLeg: || writeRedirect:
+2026-11-25 01:24:42:048 19 sec: 1824752 operations; 106352 current ops/sec; est completion in 8 minutes [READ AverageLatency(us)=3752.31] [UPDATE AverageLatency(us)=3896.77] 
+2026-11-25 01:24:43:048 20 sec: 1932585 operations; 107833 current ops/sec; est completion in 8 minutes [READ AverageLatency(us)=3690.4] [UPDATE AverageLatency(us)=3991.87] 
+2026-11-25 01:24:44:048 21 sec: 2039342 operations; 106757 current ops/sec; est completion in 8 minutes [READ AverageLatency(us)=3732.37] [UPDATE AverageLatency(us)=3879.45] 
+[AQRAFT-INSTR] t=1795569884975 fast=2017156 tryagain=0 twoSided=0 collapse=9310 donorMoved=0 || 2sidedDonorLeg: || 2sidedPeerLeg: || writeRedirect: 10.10.1.4:8000=27
+2026-11-25 01:24:45:048 22 sec: 2144160 operations; 104818 current ops/sec; est completion in 8 minutes [READ AverageLatency(us)=3806.61] [UPDATE AverageLatency(us)=4073.18] 
+2026-11-25 01:24:46:048 23 sec: 2249401 operations; 105241 current ops/sec; est completion in 8 minutes [READ AverageLatency(us)=3780.75] [UPDATE AverageLatency(us)=3988.06] 
+2026-11-25 01:24:47:048 24 sec: 2356447 operations; 107046 current ops/sec; est completion in 8 minutes [READ AverageLatency(us)=3718.63] [UPDATE AverageLatency(us)=3980.85] 
+[AQRAFT-INSTR] t=1795569887975 fast=2246422 tryagain=0 twoSided=0 collapse=82378 donorMoved=0 || 2sidedDonorLeg: || 2sidedPeerLeg: || writeRedirect: 10.10.1.10:8002=32 10.10.1.4:8000=45 10.10.1.7:8001=58
+2026-11-25 01:24:48:048 25 sec: 2469853 operations; 113406 current ops/sec; est completion in 8 minutes [READ AverageLatency(us)=3519.62] [UPDATE AverageLatency(us)=3646.22] 
+2026-11-25 01:24:49:048 26 sec: 2600992 operations; 131139 current ops/sec; est completion in 7 minutes [READ AverageLatency(us)=3041.91] [UPDATE AverageLatency(us)=3112.14] 
+2026-11-25 01:24:50:048 27 sec: 2772223 operations; 171231 current ops/sec; est completion in 7 minutes [READ AverageLatency(us)=2335.24] [UPDATE AverageLatency(us)=2363.95] 
+[AQRAFT-INSTR] t=1795569890975 fast=2498772 tryagain=0 twoSided=3 collapse=294792 donorMoved=0 || 2sidedDonorLeg: 10.10.1.3:8002=3 || 2sidedPeerLeg: 10.10.1.10:8002=3 || writeRedirect: 10.10.1.10:8002=143 10.10.1.4:8000=45 10.10.1.7:8001=58
+2026-11-25 01:24:51:048 28 sec: 2970285 operations; 198062 current ops/sec; est completion in 7 minutes [READ AverageLatency(us)=2015.54] [UPDATE AverageLatency(us)=2101.57] 
+2026-11-25 01:24:52:048 29 sec: 3166019 operations; 195734 current ops/sec; est completion in 7 minutes [READ AverageLatency(us)=2031.99] [UPDATE AverageLatency(us)=2184.7] 
+2026-11-25 01:24:53:048 30 sec: 3365883 operations; 199864 current ops/sec; est completion in 6 minutes [READ AverageLatency(us)=1992.34] [UPDATE AverageLatency(us)=2133.68] 
+[AQRAFT-INSTR] t=1795569893975 fast=2782647 tryagain=0 twoSided=3 collapse=577291 donorMoved=0 || 2sidedDonorLeg: 10.10.1.3:8002=3 || 2sidedPeerLeg: 10.10.1.10:8002=3 || writeRedirect: 10.10.1.10:8002=143 10.10.1.4:8000=45 10.10.1.7:8001=58
+2026-11-25 01:24:54:048 31 sec: 3566532 operations; 200649 current ops/sec; est completion in 6 minutes [READ AverageLatency(us)=1983.31] [UPDATE AverageLatency(us)=2123.4] 
+2026-11-25 01:24:55:048 32 sec: 3765928 operations; 199396 current ops/sec; est completion in 6 minutes [READ AverageLatency(us)=1998.07] [UPDATE AverageLatency(us)=2142.12] 
+2026-11-25 01:24:56:049 33 sec: 3968582 operations; 202654 current ops/sec; est completion in 6 minutes [READ AverageLatency(us)=1965.38] [UPDATE AverageLatency(us)=2079.25] 
+[AQRAFT-INSTR] t=1795569896975 fast=3067723 tryagain=0 twoSided=3 collapse=862357 donorMoved=0 || 2sidedDonorLeg: 10.10.1.3:8002=3 || 2sidedPeerLeg: 10.10.1.10:8002=3 || writeRedirect: 10.10.1.10:8002=143 10.10.1.4:8000=45 10.10.1.7:8001=58
+2026-11-25 01:24:57:048 34 sec: 4166615 operations; 198033 current ops/sec; est completion in 6 minutes [READ AverageLatency(us)=2010.04] [UPDATE AverageLatency(us)=2178.79] 
+2026-11-25 01:24:58:048 35 sec: 4367044 operations; 200429 current ops/sec; est completion in 6 minutes [READ AverageLatency(us)=1987.97] [UPDATE AverageLatency(us)=2070.45] 
+2026-11-25 01:24:59:048 36 sec: 4560682 operations; 193638 current ops/sec; est completion in 5 minutes [READ AverageLatency(us)=2058.2] [UPDATE AverageLatency(us)=2177.17] 
+[AQRAFT-INSTR] t=1795569899975 fast=3346045 tryagain=0 twoSided=3 collapse=1140861 donorMoved=0 || 2sidedDonorLeg: 10.10.1.3:8002=3 || 2sidedPeerLeg: 10.10.1.10:8002=3 || writeRedirect: 10.10.1.10:8002=143 10.10.1.4:8000=45 10.10.1.7:8001=58
+2026-11-25 01:25:00:048 37 sec: 4751726 operations; 191044 current ops/sec; est completion in 5 minutes [READ AverageLatency(us)=2084.49] [UPDATE AverageLatency(us)=2264.72] 
+2026-11-25 01:25:01:049 38 sec: 4948080 operations; 196354 current ops/sec; est completion in 5 minutes [READ AverageLatency(us)=2026.69] [UPDATE AverageLatency(us)=2163.21] 
+2026-11-25 01:25:02:048 39 sec: 5135960 operations; 187880 current ops/sec; est completion in 5 minutes [READ AverageLatency(us)=2120.88] [UPDATE AverageLatency(us)=2219.03] 
+[AQRAFT-INSTR] t=1795569902975 fast=3621191 tryagain=0 twoSided=3 collapse=1414390 donorMoved=0 || 2sidedDonorLeg: 10.10.1.3:8002=3 || 2sidedPeerLeg: 10.10.1.10:8002=3 || writeRedirect: 10.10.1.10:8002=143 10.10.1.4:8000=45 10.10.1.7:8001=58
+2026-11-25 01:25:03:049 40 sec: 5330146 operations; 194186 current ops/sec; est completion in 5 minutes [READ AverageLatency(us)=2051.53] [UPDATE AverageLatency(us)=2207.25] 
+2026-11-25 01:25:04:048 41 sec: 5529546 operations; 199400 current ops/sec; est completion in 5 minutes [READ AverageLatency(us)=1997.39] [UPDATE AverageLatency(us)=2087.42] 
+2026-11-25 01:25:05:048 42 sec: 5727087 operations; 197541 current ops/sec; est completion in 5 minutes [READ AverageLatency(us)=2012.75] [UPDATE AverageLatency(us)=2141.73] 
+[AQRAFT-INSTR] t=1795569905975 fast=3905226 tryagain=0 twoSided=3 collapse=1696860 donorMoved=0 || 2sidedDonorLeg: 10.10.1.3:8002=3 || 2sidedPeerLeg: 10.10.1.10:8002=3 || writeRedirect: 10.10.1.10:8002=143 10.10.1.4:8000=45 10.10.1.7:8001=58
+2026-11-25 01:25:06:048 43 sec: 5923669 operations; 196582 current ops/sec; est completion in 5 minutes [READ AverageLatency(us)=2018.94] [UPDATE AverageLatency(us)=2147.13] 
+2026-11-25 01:25:07:048 44 sec: 6120963 operations; 197294 current ops/sec; est completion in 5 minutes [READ AverageLatency(us)=2029.39] [UPDATE AverageLatency(us)=2139.42] 
+2026-11-25 01:25:08:048 45 sec: 6323710 operations; 202747 current ops/sec; est completion in 5 minutes [READ AverageLatency(us)=1964.59] [UPDATE AverageLatency(us)=2084.47] 
+[AQRAFT-INSTR] t=1795569908975 fast=4185085 tryagain=0 twoSided=3 collapse=1975963 donorMoved=0 || 2sidedDonorLeg: 10.10.1.3:8002=3 || 2sidedPeerLeg: 10.10.1.10:8002=3 || writeRedirect: 10.10.1.10:8002=143 10.10.1.4:8000=45 10.10.1.7:8001=58
+2026-11-25 01:25:09:048 46 sec: 6515348 operations; 191638 current ops/sec; est completion in 5 minutes [READ AverageLatency(us)=2076.48] [UPDATE AverageLatency(us)=2249.2] 
+2026-11-25 01:25:10:048 47 sec: 6707362 operations; 192014 current ops/sec; est completion in 5 minutes [READ AverageLatency(us)=2072.88] [UPDATE AverageLatency(us)=2203.15] 
+2026-11-25 01:25:11:048 48 sec: 6907894 operations; 200532 current ops/sec; est completion in 5 minutes [READ AverageLatency(us)=1987.73] [UPDATE AverageLatency(us)=2089.45] 
+[AQRAFT-INSTR] t=1795569911975 fast=4465882 tryagain=0 twoSided=3 collapse=2256536 donorMoved=0 || 2sidedDonorLeg: 10.10.1.3:8002=3 || 2sidedPeerLeg: 10.10.1.10:8002=3 || writeRedirect: 10.10.1.10:8002=143 10.10.1.4:8000=45 10.10.1.7:8001=58
+2026-11-25 01:25:12:048 49 sec: 7105936 operations; 198042 current ops/sec; est completion in 4 minutes [READ AverageLatency(us)=2008.84] [UPDATE AverageLatency(us)=2178.51] 
+2026-11-25 01:25:13:048 50 sec: 7296137 operations; 190201 current ops/sec; est completion in 4 minutes [READ AverageLatency(us)=2094] [UPDATE AverageLatency(us)=2212.35] 
+2026-11-25 01:25:14:048 51 sec: 7488311 operations; 192174 current ops/sec; est completion in 4 minutes [READ AverageLatency(us)=2070.64] [UPDATE AverageLatency(us)=2245.39] 
+[AQRAFT-INSTR] t=1795569914975 fast=4740225 tryagain=0 twoSided=3 collapse=2529356 donorMoved=0 || 2sidedDonorLeg: 10.10.1.3:8002=3 || 2sidedPeerLeg: 10.10.1.10:8002=3 || writeRedirect: 10.10.1.10:8002=143 10.10.1.4:8000=45 10.10.1.7:8001=58
+2026-11-25 01:25:15:048 52 sec: 7681136 operations; 192825 current ops/sec; est completion in 4 minutes [READ AverageLatency(us)=2068.72] [UPDATE AverageLatency(us)=2171.96] 
+2026-11-25 01:25:16:048 53 sec: 7881900 operations; 200764 current ops/sec; est completion in 4 minutes [READ AverageLatency(us)=1982.1] [UPDATE AverageLatency(us)=2093.3] 
+2026-11-25 01:25:17:048 54 sec: 8062013 operations; 180113 current ops/sec; est completion in 4 minutes [READ AverageLatency(us)=2209.95] [UPDATE AverageLatency(us)=2403.16] 
+[AQRAFT-INSTR] t=1795569917975 fast=5016763 tryagain=0 twoSided=3 collapse=2805136 donorMoved=0 || 2sidedDonorLeg: 10.10.1.3:8002=3 || 2sidedPeerLeg: 10.10.1.10:8002=3 || writeRedirect: 10.10.1.10:8002=143 10.10.1.4:8000=45 10.10.1.7:8001=58
+2026-11-25 01:25:18:048 55 sec: 8262928 operations; 200915 current ops/sec; est completion in 4 minutes [READ AverageLatency(us)=1983.97] [UPDATE AverageLatency(us)=2114.76] 
+2026-11-25 01:25:19:048 56 sec: 8462527 operations; 199599 current ops/sec; est completion in 4 minutes [READ AverageLatency(us)=1991.04] [UPDATE AverageLatency(us)=2133.19] 
+2026-11-25 01:25:20:048 57 sec: 8662669 operations; 200142 current ops/sec; est completion in 4 minutes [READ AverageLatency(us)=1991.69] [UPDATE AverageLatency(us)=2114.31] 
+[AQRAFT-INSTR] t=1795569920975 fast=5302356 tryagain=0 twoSided=3 collapse=3089716 donorMoved=0 || 2sidedDonorLeg: 10.10.1.3:8002=3 || 2sidedPeerLeg: 10.10.1.10:8002=3 || writeRedirect: 10.10.1.10:8002=143 10.10.1.4:8000=45 10.10.1.7:8001=58
+2026-11-25 01:25:21:048 58 sec: 8863303 operations; 200634 current ops/sec; est completion in 4 minutes [READ AverageLatency(us)=1986.09] [UPDATE AverageLatency(us)=2090.65] 
+2026-11-25 01:25:22:048 59 sec: 9054018 operations; 190715 current ops/sec; est completion in 4 minutes [READ AverageLatency(us)=2089.64] [UPDATE AverageLatency(us)=2222.83] 
+2026-11-25 01:25:23:048 60 sec: 9254626 operations; 200608 current ops/sec; est completion in 4 minutes [READ AverageLatency(us)=1984.64] [UPDATE AverageLatency(us)=2107.51] 
+[AQRAFT-INSTR] t=1795569923975 fast=5582711 tryagain=0 twoSided=3 collapse=3369346 donorMoved=0 || 2sidedDonorLeg: 10.10.1.3:8002=3 || 2sidedPeerLeg: 10.10.1.10:8002=3 || writeRedirect: 10.10.1.10:8002=143 10.10.1.4:8000=45 10.10.1.7:8001=58
+2026-11-25 01:25:24:048 61 sec: 9453001 operations; 198375 current ops/sec; est completion in 4 minutes [READ AverageLatency(us)=2007.48] [UPDATE AverageLatency(us)=2136.1] 
+2026-11-25 01:25:25:048 62 sec: 9651823 operations; 198822 current ops/sec; est completion in 4 minutes [READ AverageLatency(us)=1999.07] [UPDATE AverageLatency(us)=2124.37] 
+2026-11-25 01:25:26:048 63 sec: 9848965 operations; 197142 current ops/sec; est completion in 4 minutes [READ AverageLatency(us)=2023.74] [UPDATE AverageLatency(us)=2148.46] 
+[AQRAFT-INSTR] t=1795569926975 fast=5865288 tryagain=0 twoSided=3 collapse=3652481 donorMoved=0 || 2sidedDonorLeg: 10.10.1.3:8002=3 || 2sidedPeerLeg: 10.10.1.10:8002=3 || writeRedirect: 10.10.1.10:8002=143 10.10.1.4:8000=45 10.10.1.7:8001=58
+2026-11-25 01:25:27:048 64 sec: 10048394 operations; 199429 current ops/sec; est completion in 4 minutes [READ AverageLatency(us)=2000.13] [UPDATE AverageLatency(us)=2098.87] 
+2026-11-25 01:25:28:048 65 sec: 10250656 operations; 202262 current ops/sec; est completion in 4 minutes [READ AverageLatency(us)=1964.07] [UPDATE AverageLatency(us)=2155.78] 
+2026-11-25 01:25:29:048 66 sec: 10450157 operations; 199501 current ops/sec; est completion in 4 minutes [READ AverageLatency(us)=1998.41] [UPDATE AverageLatency(us)=2114.02] 
+[AQRAFT-INSTR] t=1795569929975 fast=6149469 tryagain=0 twoSided=3 collapse=3937449 donorMoved=0 || 2sidedDonorLeg: 10.10.1.3:8002=3 || 2sidedPeerLeg: 10.10.1.10:8002=3 || writeRedirect: 10.10.1.10:8002=143 10.10.1.4:8000=45 10.10.1.7:8001=58
+2026-11-25 01:25:30:048 67 sec: 10647836 operations; 197679 current ops/sec; est completion in 4 minutes [READ AverageLatency(us)=2009.51] [UPDATE AverageLatency(us)=2128.32] 
+2026-11-25 01:25:31:048 68 sec: 10846929 operations; 199093 current ops/sec; est completion in 4 minutes [READ AverageLatency(us)=1999.76] [UPDATE AverageLatency(us)=2103.68] 
+2026-11-25 01:25:32:048 69 sec: 11045821 operations; 198892 current ops/sec; est completion in 4 minutes [READ AverageLatency(us)=2003.18] [UPDATE AverageLatency(us)=2135.75] 
+[AQRAFT-INSTR] t=1795569932975 fast=6433860 tryagain=0 twoSided=3 collapse=4221674 donorMoved=0 || 2sidedDonorLeg: 10.10.1.3:8002=3 || 2sidedPeerLeg: 10.10.1.10:8002=3 || writeRedirect: 10.10.1.10:8002=143 10.10.1.4:8000=45 10.10.1.7:8001=58
+2026-11-25 01:25:33:048 70 sec: 11246478 operations; 200657 current ops/sec; est completion in 4 minutes [READ AverageLatency(us)=1982.81] [UPDATE AverageLatency(us)=2113.55] 
+2026-11-25 01:25:34:048 71 sec: 11442353 operations; 195875 current ops/sec; est completion in 4 minutes [READ AverageLatency(us)=2033.74] [UPDATE AverageLatency(us)=2181.01] 
+2026-11-25 01:25:35:048 72 sec: 11642590 operations; 200237 current ops/sec; est completion in 3 minutes [READ AverageLatency(us)=1989.45] [UPDATE AverageLatency(us)=2110.36] 
+[AQRAFT-INSTR] t=1795569935975 fast=6714704 tryagain=0 twoSided=3 collapse=4502048 donorMoved=0 || 2sidedDonorLeg: 10.10.1.3:8002=3 || 2sidedPeerLeg: 10.10.1.10:8002=3 || writeRedirect: 10.10.1.10:8002=143 10.10.1.4:8000=45 10.10.1.7:8001=58
+2026-11-25 01:25:36:048 73 sec: 11837525 operations; 194935 current ops/sec; est completion in 3 minutes [READ AverageLatency(us)=2043.17] [UPDATE AverageLatency(us)=2162.78] 
+2026-11-25 01:25:37:048 74 sec: 12028598 operations; 191073 current ops/sec; est completion in 3 minutes [READ AverageLatency(us)=2085.2] [UPDATE AverageLatency(us)=2213.24] 
+2026-11-25 01:25:38:048 75 sec: 12229955 operations; 201357 current ops/sec; est completion in 3 minutes [READ AverageLatency(us)=1978.07] [UPDATE AverageLatency(us)=2102.7] 
+[AQRAFT-INSTR] t=1795569938975 fast=6997318 tryagain=0 twoSided=3 collapse=4783990 donorMoved=0 || 2sidedDonorLeg: 10.10.1.3:8002=3 || 2sidedPeerLeg: 10.10.1.10:8002=3 || writeRedirect: 10.10.1.10:8002=143 10.10.1.4:8000=45 10.10.1.7:8001=58
+2026-11-25 01:25:39:048 76 sec: 12431724 operations; 201769 current ops/sec; est completion in 3 minutes [READ AverageLatency(us)=1972.92] [UPDATE AverageLatency(us)=2120.49] 
+2026-11-25 01:25:40:048 77 sec: 12624341 operations; 192617 current ops/sec; est completion in 3 minutes [READ AverageLatency(us)=2066.97] [UPDATE AverageLatency(us)=2191.8] 
+2026-11-25 01:25:41:048 78 sec: 12830250 operations; 205909 current ops/sec; est completion in 3 minutes [READ AverageLatency(us)=1932.06] [UPDATE AverageLatency(us)=2044.89] 
+[AQRAFT-INSTR] t=1795569941975 fast=7282290 tryagain=0 twoSided=3 collapse=5068698 donorMoved=0 || 2sidedDonorLeg: 10.10.1.3:8002=3 || 2sidedPeerLeg: 10.10.1.10:8002=3 || writeRedirect: 10.10.1.10:8002=143 10.10.1.4:8000=45 10.10.1.7:8001=58
+2026-11-25 01:25:42:048 79 sec: 13031426 operations; 201176 current ops/sec; est completion in 3 minutes [READ AverageLatency(us)=1983.97] [UPDATE AverageLatency(us)=2080.71] 
+2026-11-25 01:25:43:048 80 sec: 13234680 operations; 203254 current ops/sec; est completion in 3 minutes [READ AverageLatency(us)=1960.12] [UPDATE AverageLatency(us)=2076.13] 
+2026-11-25 01:25:44:048 81 sec: 13436150 operations; 201470 current ops/sec; est completion in 3 minutes [READ AverageLatency(us)=1977.23] [UPDATE AverageLatency(us)=2101.65] 
+[AQRAFT-INSTR] t=1795569944975 fast=7570362 tryagain=0 twoSided=3 collapse=5358379 donorMoved=0 || 2sidedDonorLeg: 10.10.1.3:8002=3 || 2sidedPeerLeg: 10.10.1.10:8002=3 || writeRedirect: 10.10.1.10:8002=143 10.10.1.4:8000=45 10.10.1.7:8001=58
+2026-11-25 01:25:45:048 82 sec: 13639535 operations; 203385 current ops/sec; est completion in 3 minutes [READ AverageLatency(us)=1958.22] [UPDATE AverageLatency(us)=2076.43] 
+2026-11-25 01:25:46:048 83 sec: 13843085 operations; 203550 current ops/sec; est completion in 3 minutes [READ AverageLatency(us)=1957.38] [UPDATE AverageLatency(us)=2084.72] 
+2026-11-25 01:25:47:048 84 sec: 14044016 operations; 200931 current ops/sec; est completion in 3 minutes [READ AverageLatency(us)=1981.39] [UPDATE AverageLatency(us)=2111.68] 
+[AQRAFT-INSTR] t=1795569947975 fast=7859645 tryagain=0 twoSided=3 collapse=5647464 donorMoved=0 || 2sidedDonorLeg: 10.10.1.3:8002=3 || 2sidedPeerLeg: 10.10.1.10:8002=3 || writeRedirect: 10.10.1.10:8002=143 10.10.1.4:8000=45 10.10.1.7:8001=58
+2026-11-25 01:25:48:048 85 sec: 14248219 operations; 204203 current ops/sec; est completion in 3 minutes [READ AverageLatency(us)=1948.86] [UPDATE AverageLatency(us)=2083.44] 
+[AQDBG-COLLAPSE] slot=1588 slotOwner<-sharedPeer=10.10.1.4:8000
+2026-11-25 01:25:49:048 86 sec: 14452401 operations; 204182 current ops/sec; est completion in 3 minutes [READ AverageLatency(us)=1951.54] [UPDATE AverageLatency(us)=2063.48] 
+2026-11-25 01:25:50:048 87 sec: 14656055 operations; 203654 current ops/sec; est completion in 3 minutes [READ AverageLatency(us)=1955.27] [UPDATE AverageLatency(us)=2082.36] 
+[AQRAFT-INSTR] t=1795569950975 fast=8149661 tryagain=0 twoSided=3 collapse=5938346 donorMoved=0 || 2sidedDonorLeg: 10.10.1.3:8002=3 || 2sidedPeerLeg: 10.10.1.10:8002=3 || writeRedirect: 10.10.1.10:8002=143 10.10.1.4:8000=45 10.10.1.7:8001=58
+2026-11-25 01:25:51:048 88 sec: 14859988 operations; 203933 current ops/sec; est completion in 3 minutes [READ AverageLatency(us)=1953.51] [UPDATE AverageLatency(us)=2040.23] 
+2026-11-25 01:25:52:048 89 sec: 15061530 operations; 201542 current ops/sec; est completion in 3 minutes [READ AverageLatency(us)=1975.59] [UPDATE AverageLatency(us)=2101.95] 
+2026-11-25 01:25:53:048 90 sec: 15261914 operations; 200384 current ops/sec; est completion in 3 minutes [READ AverageLatency(us)=1988.05] [UPDATE AverageLatency(us)=2117.56] 
+Maximum time elapsed. Requesting stop for the workload.
+Stop requested for workload. Now Joining!
+2026-11-25 01:25:53:177 90 sec: 15274482 operations; 98187.5 current ops/sec; est completion in 3 minutes [READ AverageLatency(us)=2067.11] [CLEANUP AverageLatency(us)=7409.91] [UPDATE AverageLatency(us)=2360.7] 
+[OVERALL], RunTime(ms), 90127
+[OVERALL], Throughput(ops/sec), 169477.3153439036
+[TOTAL_GCS_G1_Young_Generation], Count, 23
+[TOTAL_GC_TIME_G1_Young_Generation], Time(ms), 381
+[TOTAL_GC_TIME_%_G1_Young_Generation], Time(%), 0.42273680473110165
+[TOTAL_GCS_G1_Old_Generation], Count, 0
+[TOTAL_GC_TIME_G1_Old_Generation], Time(ms), 0
+[TOTAL_GC_TIME_%_G1_Old_Generation], Time(%), 0.0
+[TOTAL_GCs], Count, 23
+[TOTAL_GC_TIME], Time(ms), 381
+[TOTAL_GC_TIME_%], Time(%), 0.42273680473110165
+[READ], Operations, 14507023
+[READ], AverageLatency(us), 2297.1263757560732
+[READ], MinLatency(us), 40
+[READ], MaxLatency(us), 548009
+[READ], Return=OK, 14509748
+[READ], 0, 3449.112560201962
+[READ], 1000, 3644.777450725767
+[READ], 2000, 3710.1576589410806
+[READ], 3000, 3723.151926479261
+[READ], 4000, 3716.853981692465
+[READ], 5000, 3683.8575128524694
+[READ], 6000, 3714.7299936215104
+[READ], 7000, 3727.3653043957343
+[READ], 8000, 3686.4061814459124
+[READ], 9000, 3760.2154942030857
+[READ], 10000, 3750.959496708178
+[READ], 11000, 3717.5982963152405
+[READ], 12000, 3739.058074828321
+[READ], 13000, 3769.598652502708
+[READ], 14000, 3732.984922988993
+[READ], 15000, 3922.9456503676624
+[READ], 16000, 3762.3104712093746
+[READ], 17000, 3691.1157007849415
+[READ], 18000, 3728.1158526979125
+[READ], 19000, 3806.4008860249696
+[READ], 20000, 3778.4001542483397
+[READ], 21000, 3741.348168442215
+[READ], 22000, 3523.505101660138
+[READ], 23000, 3068.863169166619
+[READ], 24000, 2368.2383209249965
+[READ], 25000, 2015.7088505098072
+[READ], 26000, 2031.3705590842465
+[READ], 27000, 1994.328943136583
+[READ], 28000, 1984.272574145205
+[READ], 29000, 1997.5401093219086
+[READ], 30000, 1963.7701365036971
+[READ], 31000, 2009.0398576928803
+[READ], 32000, 1989.693981039171
+[READ], 33000, 2058.548737855632
+[READ], 34000, 2080.20827546679
+[READ], 35000, 2031.6228716208961
+[READ], 36000, 2115.561857168411
+[READ], 37000, 2052.593975242658
+[READ], 38000, 1999.2429734157813
+[READ], 39000, 2014.4476853504066
+[READ], 40000, 1996.3554051184028
+[READ], 41000, 2051.5692525032487
+[READ], 42000, 1965.2489279076287
+[READ], 43000, 2077.976117369835
+[READ], 44000, 2073.7212141460504
+[READ], 45000, 1984.572516919652
+[READ], 46000, 2009.669739214612
+[READ], 47000, 2095.730218929677
+[READ], 48000, 2062.818998863587
+[READ], 49000, 2075.2083531606036
+[READ], 50000, 1982.1118934607446
+[READ], 51000, 2205.695094516025
+[READ], 52000, 1984.604567641677
+[READ], 53000, 1992.4631804078365
+[READ], 54000, 1992.671822890049
+[READ], 55000, 1988.631448496051
+[READ], 56000, 2087.298608923449
+[READ], 57000, 1982.4562047816667
+[READ], 58000, 2009.8084892835143
+[READ], 59000, 2003.9412072907405
+[READ], 60000, 2016.1869636769718
+[READ], 61000, 2002.0648551355746
+[READ], 62000, 1965.088206475285
+[READ], 63000, 1997.8700244818708
+[READ], 64000, 2009.9944194170207
+[READ], 65000, 1997.8321107273757
+[READ], 66000, 2006.5205507048152
+[READ], 67000, 1980.3874567383325
+[READ], 68000, 2045.665748278699
+[READ], 69000, 1975.788608929914
+[READ], 70000, 2048.770623862034
+[READ], 71000, 2083.5909706620855
+[READ], 72000, 1980.5490872720798
+[READ], 73000, 1972.298673535362
+[READ], 74000, 2068.134720892706
+[READ], 75000, 1950.8074562962734
+[READ], 76000, 1964.8922978736653
+[READ], 77000, 1959.939720168189
+[READ], 78000, 1976.8099158864336
+[READ], 79000, 1956.287198824783
+[READ], 80000, 1958.9539035534833
+[READ], 81000, 1982.6524303607662
+[READ], 82000, 1948.446215344673
+[READ], 83000, 1948.5661190245512
+[READ], 84000, 1957.3551368516871
+[READ], 85000, 1953.429548931244
+[READ], 86000, 1975.5875581334587
+[READ], 87000, 1988.8892076050581
+[READ], 88000, 2014.1845684568457
+[HdrREAD], Operations, 14509748
+[HdrREAD], AverageLatency(us), 2297.1442994737054
+[HdrREAD], MinLatency(us), 40
+[HdrREAD], MaxLatency(us), 548351
+[HdrREAD], 50thPercentileLatency(us), 1388
+[HdrREAD], 90thPercentileLatency(us), 5895
+[HdrREAD], 95thPercentileLatency(us), 7483
+[HdrREAD], 99thPercentileLatency(us), 10943
+[HdrREAD], 99.9PercentileLatency(us), 17455
+[HdrREAD], 99.99PercentileLatency(us), 23295
+[CLEANUP], Operations, 400
+[CLEANUP], AverageLatency(us), 7461.1775
+[CLEANUP], MinLatency(us), 89
+[CLEANUP], MaxLatency(us), 58078
+[CLEANUP], 0, 7461.1775
+[HdrCLEANUP], Operations, 400
+[HdrCLEANUP], AverageLatency(us), 7461.1925
+[HdrCLEANUP], MinLatency(us), 89
+[HdrCLEANUP], MaxLatency(us), 58079
+[HdrCLEANUP], 50thPercentileLatency(us), 144
+[HdrCLEANUP], 90thPercentileLatency(us), 39423
+[HdrCLEANUP], 95thPercentileLatency(us), 51391
+[HdrCLEANUP], 99thPercentileLatency(us), 57663
+[HdrCLEANUP], 99.9PercentileLatency(us), 58079
+[HdrCLEANUP], 99.99PercentileLatency(us), 58079
+[UPDATE], Operations, 764728
+[UPDATE], AverageLatency(us), 2438.051424820328
+[UPDATE], MinLatency(us), 55
+[UPDATE], MaxLatency(us), 406550
+[UPDATE], Return=OK, 764734
+[UPDATE], 0, 3644.7301196340604
+[UPDATE], 1000, 3778.088229807872
+[UPDATE], 2000, 3923.0687336570786
+[UPDATE], 3000, 3903.324476047904
+[UPDATE], 4000, 3911.7798300701884
+[UPDATE], 5000, 3918.6654006149392
+[UPDATE], 6000, 3953.6526797634942
+[UPDATE], 7000, 3969.005241482591
+[UPDATE], 8000, 3921.103117956424
+[UPDATE], 9000, 4037.3812976389663
+[UPDATE], 10000, 4040.381070272329
+[UPDATE], 11000, 3961.9004110612855
+[UPDATE], 12000, 3946.526709002615
+[UPDATE], 13000, 3924.1306666666665
+[UPDATE], 14000, 3990.597860761869
+[UPDATE], 15000, 4163.594289113623
+[UPDATE], 16000, 3880.8967127381397
+[UPDATE], 17000, 4027.8062523399476
+[UPDATE], 18000, 3859.174762702401
+[UPDATE], 19000, 4062.830338566295
+[UPDATE], 20000, 4001.8231921583133
+[UPDATE], 21000, 3973.4681326872906
+[UPDATE], 22000, 3694.4607366226546
+[UPDATE], 23000, 3147.8166765227675
+[UPDATE], 24000, 2386.319524538072
+[UPDATE], 25000, 2103.8652261306534
+[UPDATE], 26000, 2166.0704210851436
+[UPDATE], 27000, 2149.149379255106
+[UPDATE], 28000, 2125.4700863382427
+[UPDATE], 29000, 2137.164576168319
+[UPDATE], 30000, 2075.4976095228803
+[UPDATE], 31000, 2185.6296741854635
+[UPDATE], 32000, 2078.644961549985
+[UPDATE], 33000, 2173.2288588494184
+[UPDATE], 34000, 2257.965269086358
+[UPDATE], 35000, 2169.18928788801
+[UPDATE], 36000, 2204.7577626541897
+[UPDATE], 37000, 2210.564115768874
+[UPDATE], 38000, 2093.277948311714
+[UPDATE], 39000, 2139.2806415817613
+[UPDATE], 40000, 2115.5539270191043
+[UPDATE], 41000, 2174.905604719764
+[UPDATE], 42000, 2081.284074183103
+[UPDATE], 43000, 2252.1804416403784
+[UPDATE], 44000, 2204.0856388595566
+[UPDATE], 45000, 2085.690211510084
+[UPDATE], 46000, 2178.972252940585
+[UPDATE], 47000, 2219.4892148403796
+[UPDATE], 48000, 2222.7644528381074
+[UPDATE], 49000, 2191.9299496644294
+[UPDATE], 50000, 2097.7058175628317
+[UPDATE], 51000, 2397.4084741992883
+[UPDATE], 52000, 2107.8920641242657
+[UPDATE], 53000, 2132.2456017592963
+[UPDATE], 54000, 2124.353022657564
+[UPDATE], 55000, 2082.558001189768
+[UPDATE], 56000, 2225.8461379381656
+[UPDATE], 57000, 2107.8891077407916
+[UPDATE], 58000, 2129.1785211975084
+[UPDATE], 59000, 2121.912833417212
+[UPDATE], 60000, 2157.1018453161237
+[UPDATE], 61000, 2098.8287657531505
+[UPDATE], 62000, 2159.630966239814
+[UPDATE], 63000, 2108.046859321694
+[UPDATE], 64000, 2129.2075895134144
+[UPDATE], 65000, 2099.999802352011
+[UPDATE], 66000, 2139.5064573812833
+[UPDATE], 67000, 2113.350095737176
+[UPDATE], 68000, 2195.4406968499948
+[UPDATE], 69000, 2099.2886877828055
+[UPDATE], 70000, 2166.308603812468
+[UPDATE], 71000, 2206.0927110644993
+[UPDATE], 72000, 2105.2970081236376
+[UPDATE], 73000, 2125.1833499501495
+[UPDATE], 74000, 2188.6781964175416
+[UPDATE], 75000, 2069.175863086456
+[UPDATE], 76000, 2057.2219702198995
+[UPDATE], 77000, 2078.8435163958934
+[UPDATE], 78000, 2097.6160794044663
+[UPDATE], 79000, 2076.0341444270016
+[UPDATE], 80000, 2080.564383561644
+[UPDATE], 81000, 2121.246800912608
+[UPDATE], 82000, 2076.3868341018347
+[UPDATE], 83000, 2060.719550342131
+[UPDATE], 84000, 2090.0702344445544
+[UPDATE], 85000, 2037.4206524877297
+[UPDATE], 86000, 2098.435065575387
+[UPDATE], 87000, 2122.151645925331
+[UPDATE], 88000, 2220.4151291512917
+[HdrUPDATE], Operations, 764734
+[HdrUPDATE], AverageLatency(us), 2438.222122986555
+[HdrUPDATE], MinLatency(us), 55
+[HdrUPDATE], MaxLatency(us), 406783
+[HdrUPDATE], 50thPercentileLatency(us), 1488
+[HdrUPDATE], 90thPercentileLatency(us), 6247
+[HdrUPDATE], 95thPercentileLatency(us), 7827
+[HdrUPDATE], 99thPercentileLatency(us), 11303
+[HdrUPDATE], 99.9PercentileLatency(us), 18143
+[HdrUPDATE], 99.99PercentileLatency(us), 23743

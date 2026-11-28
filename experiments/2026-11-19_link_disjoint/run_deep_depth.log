@@ -1,0 +1,21 @@
+[run] start 2026-11-19T20:38:46Z  arms: D3 D5  reps=1  mode=pairwise
+
+==================================================================
+[run] D3_r1  mode=deep  20:38:46
+==================================================================
+[setup 20:38:51] cluster ready (redis, redisraft, ycsb, workloads, lincheck present and built from the current source)
+[run]   mode=deep rc=0
+[run]   args=-e raft_election_timeout=500 -e @/users/entall/rd/ansible/experiments/custom_scaleout_3to6/topology_spread3.yml -e ycsb_preconnect=10.10.1.4:8000,10.10.1.5:8000,10.10.1.6:8000,10.10.1.7:8001,10.10.1.8:8001,10.10.1.9:8001,10.10.1.10:8002,10.10.1.4:8002,10.10.1.5:8002 -e scaleout_depth=2
+[run]   [lin 20:45:18] OVERALL: FAIL (lincheck rc=1, postcheck rc=0)
+[run]     COLD-EXCLUDED  (sg1 FLIPPING -> last donor DONE) :   7.08s   [13:42:48.725 -> 13:42:55.808]
+
+==================================================================
+[run] D5_r1  mode=deep  20:45:18
+==================================================================
+[setup 20:45:23] cluster ready (redis, redisraft, ycsb, workloads, lincheck present and built from the current source)
+[run]   mode=deep rc=0
+[run]   args=-e raft_election_timeout=500 -e @/users/entall/rd/ansible/experiments/custom_scaleout_3to6/topology_spread5.yml -e ycsb_preconnect=10.10.1.4:8000,10.10.1.5:8000,10.10.1.6:8000,10.10.1.9:8000,10.10.1.10:8000,10.10.1.7:8001,10.10.1.8:8001,10.10.1.9:8001,10.10.1.10:8002,10.10.1.4:8002,10.10.1.5:8002 -e scaleout_depth=3
+[run]   [lin 20:52:00] OVERALL: FAIL (lincheck rc=1, postcheck rc=0)
+[run]     COLD-EXCLUDED  (sg1 FLIPPING -> last donor DONE) :   7.73s   [13:49:28.202 -> 13:49:35.928]
+
+[run] finished 2026-11-19T20:52:01Z

@@ -1,0 +1,52 @@
+1315429:C 24 Nov 2026 10:02:41.285 # WARNING Memory overcommit must be enabled! Without it, a background save or replication may fail under low memory condition. Being disabled, it can also cause failures without low memory condition, see https://github.com/jemalloc/jemalloc/issues/1328. To fix this issue add 'vm.overcommit_memory = 1' to /etc/sysctl.conf and then reboot or run the command 'sysctl vm.overcommit_memory=1' for this to take effect.
+1315430:C 24 Nov 2026 10:02:41.285 * oO0OoO0OoO0Oo Redis is starting oO0OoO0OoO0Oo
+1315430:C 24 Nov 2026 10:02:41.285 * Redis version=8.6.2, bits=64, commit=a716c361, modified=1, pid=1315430, just started
+1315430:C 24 Nov 2026 10:02:41.285 * Configuration loaded
+1315430:M 24 Nov 2026 10:02:41.286 * Increased maximum number of open files to 100032 (it was originally set to 1024).
+1315430:M 24 Nov 2026 10:02:41.286 * monotonic clock: POSIX clock_gettime
+1315430:M 24 Nov 2026 10:02:41.288 * Running mode=standalone, port=8001.
+1315430:M 24 Nov 2026 10:02:41.289 * <raft> RedisRaft version 255.255.255 [a716c361]
+1315430:M 24 Nov 2026 10:02:41.289 * <raft> AqRaft Patch 19: rdmaSlotMigStateOverride registered (slot-meta-reply now consults write_redirect_slots_map)
+1315430:M 24 Nov 2026 10:02:41.289 * <raft> AqRaft: rdmaSlotLocallyOwned registered (handover gate bounded to slots we advertise)
+1315430:M 24 Nov 2026 10:02:41.296 * <raft> Raft module loaded, state is 'uninitialized'
+1315430:M 24 Nov 2026 10:02:41.296 * Module 'raft' loaded from /users/entall/rd/redisraft/redisraft.so
+1315430:M 24 Nov 2026 10:02:41.297 * Recipient backpatch dispatcher + 8 pool workers started (Phase 4d).
+1315430:M 24 Nov 2026 10:02:41.297 * RDMA SRC-PREREG: registering 2730 x 2 MiB source blocks in the background
+1315430:M 24 Nov 2026 10:02:41.297 * AqRaft: bgMergeInit — 16384 cluster-independent per-slot rwlocks armed (rdma-merge-background on)
+1315430:M 24 Nov 2026 10:02:41.297 * Server initialized
+1315430:M 24 Nov 2026 10:02:41.299 * Ready to accept connections tcp
+1315430:M 24 Nov 2026 10:02:41.299 # WARNING: Redis does not require authentication and is not protected by network restrictions. Redis will accept connections from any IP address on any network interface.
+1315430:M 24 Nov 2026 10:02:41.299 * RDMA migration allocator initialized — r_allocator is now the default kvobj allocator for cluster-mode string adds. Skip-lock policy (cluster-rdma-allocator-skip-lock): disabled
+1315430:M 24 Nov 2026 10:02:41.323 * rdmamig_keeper_create: bound 10.10.1.3 (ens1f1np1) dev=mlx5_3 pd=0x7ff70000f5d0
+1315430:M 24 Nov 2026 10:02:42.569 * RDMA SRC-PREREG: source pool ready base=0x7ff5aac00000 bytes=5725224960 blocks=2730 rkey=0x2bd4 pd=0x7ff70000f5d0 (mmap+populate 1164 ms, ibv_reg_mr 108 ms) [startup, off-main]
+1315430:M 24 Nov 2026 10:02:47.777 # Missing implement of connection type tls
+1315430:M 24 Nov 2026 10:03:04.041 * <raft> Joined Raft cluster, node id: 2, dbid: a8dd8bea93e20c61b44426c32d5c9127
+1315430:M 24 Nov 2026 10:03:04.041 * <raft> Cluster Membership: term:0 index:0 nodes: id=2,voting=0,active=1,addr=-
+1315430:M 24 Nov 2026 10:03:04.225 * <raft> Cluster Membership: term:1 index:2 nodes: id=2,voting=0,active=1,addr=- id=1,voting=1,active=1,addr=10.10.1.2:8001
+1315430:M 24 Nov 2026 10:03:06.300 * <raft> Cluster Membership: term:1 index:5 nodes: id=2,voting=1,active=1,addr=- id=1,voting=1,active=1,addr=10.10.1.2:8001 id=3,voting=0,active=1,addr=10.10.1.1:8001
+1315430:M 24 Nov 2026 10:04:09.327 * RDMA allocator: 100000 inserts (last slot=7398, kv_size_aprox=1023)
+1315430:M 24 Nov 2026 10:04:35.251 * RDMA MIGRATE-PREP: new outbound link to 10.10.1.7 (TCP 8001, RDMA 17778) up
+1315430:M 24 Nov 2026 10:04:35.251 * RDMA MIGRATE-WARM: target=10.10.1.7:8001 n_slots=2730 (new link) — connection up, source-buffer registration dispatched off-main-thread [AqRaft prepare-ahead]
+1315430:M 24 Nov 2026 10:04:35.251 * RDMA RESHARD: adopted startup-registered source pool base=0x7ff5aac00000 bytes=5725224960 blocks=2730 (skipped mmap + ibv_reg_mr) [AqRaft SRC-PREREG]
+1315430:M 24 Nov 2026 10:04:35.252 * RDMA RESHARD: registered 2730 new source slots as big-MR views (pool used=2730/2730 blocks) [AqRaft Stage 5]
+1315430:M 24 Nov 2026 10:04:36.678 * RDMA MIGRATE-WARM(async): registered=2730 n_slots=2730 — 2730 slots flagged prepared (REGISTERING will be skipped in-window); zero-copy MR table 2730/2730 live blocks registered in 1425 ms (throttle batch=0 pause=0us)
+1315430:M 24 Nov 2026 10:05:12.922 * <raft> MGN_TXN_START applied: payload="sess=1 slots=5461-6142 n=682 recipient=10.10.1.7:8001"
+1315430:M 24 Nov 2026 10:05:12.935 * <raft> RAFT.SHARDGROUP WRITE_FLIP applied: write-redirect 5461..6142 -> ext 0c57ec95289e56de235883125188e338
+1315430:M 24 Nov 2026 10:05:13.470 * <raft> MGN_TXN_START applied: payload="sess=2 slots=6143-6824 n=682 recipient=10.10.1.7:8001"
+1315430:M 24 Nov 2026 10:05:13.479 * <raft> RAFT.SHARDGROUP WRITE_FLIP applied: write-redirect 6143..6824 -> ext 0c57ec95289e56de235883125188e338
+1315430:M 24 Nov 2026 10:05:13.990 * <raft> MGN_TXN_DONE applied: payload="sess=1"
+1315430:M 24 Nov 2026 10:05:13.993 * <raft> NARROW: carried write-redirect for 682 slot(s) of rounds flipped but not yet narrowed (1 range(s) added for coverage)
+1315430:M 24 Nov 2026 10:05:13.993 * <raft> RAFT.SHARDGROUP NARROW applied: local now 6143:10921, ext 0c57ec95289e56de235883125188e338 added (2 slot ranges)
+1315430:M 24 Nov 2026 10:05:14.007 * <raft> MGN_TXN_START applied: payload="sess=3 slots=6825-7506 n=682 recipient=10.10.1.7:8001"
+1315430:M 24 Nov 2026 10:05:14.013 * <raft> RAFT.SHARDGROUP WRITE_FLIP applied: write-redirect 6825..7506 -> ext 0c57ec95289e56de235883125188e338
+1315430:M 24 Nov 2026 10:05:14.520 * <raft> MGN_TXN_DONE applied: payload="sess=2"
+1315430:M 24 Nov 2026 10:05:14.522 * <raft> NARROW: carried write-redirect for 682 slot(s) of rounds flipped but not yet narrowed (1 range(s) added for coverage)
+1315430:M 24 Nov 2026 10:05:14.522 * <raft> RAFT.SHARDGROUP NARROW applied: local now 6825:10921, ext 0c57ec95289e56de235883125188e338 added (3 slot ranges)
+1315430:M 24 Nov 2026 10:05:14.530 * <raft> MGN_TXN_START applied: payload="sess=4 slots=7507-8190 n=684 recipient=10.10.1.7:8001"
+1315430:M 24 Nov 2026 10:05:14.534 * <raft> RAFT.SHARDGROUP WRITE_FLIP applied: write-redirect 7507..8190 -> ext 0c57ec95289e56de235883125188e338
+1315430:M 24 Nov 2026 10:05:15.051 * <raft> MGN_TXN_DONE applied: payload="sess=3"
+1315430:M 24 Nov 2026 10:05:15.053 * <raft> NARROW: carried write-redirect for 684 slot(s) of rounds flipped but not yet narrowed (1 range(s) added for coverage)
+1315430:M 24 Nov 2026 10:05:15.053 * <raft> RAFT.SHARDGROUP NARROW applied: local now 7507:10921, ext 0c57ec95289e56de235883125188e338 added (4 slot ranges)
+1315430:M 24 Nov 2026 10:05:15.197 * <raft> MGN_TXN_DONE applied: payload="sess=4"
+1315430:M 24 Nov 2026 10:05:15.198 * <raft> RAFT.SHARDGROUP NARROW applied: local now 8191:10921, ext 0c57ec95289e56de235883125188e338 added (4 slot ranges)
+1315430:M 24 Nov 2026 10:05:17.665 * <raft> RAFT.SHARDGROUP NARROW applied: local now 8191:10921, ext 0c57ec95289e56de235883125188e338 added (1 slot ranges)

@@ -1,0 +1,18 @@
+== S2  kills: redis0 at +0.00
+  sg1: failure detection (election timeout) -> pre-candidate                      +0.00 ->  +1.08  =  1.08 s
+  sg1: election (pre-vote + vote) -> new leader                                   +1.08 ->  +1.27  =  0.18 s
+  sg1: donor decides the roll-forward (re-home / resume plan)                     +1.27 ->  +1.27  =  0.00 s
+  sg1 re-ship: setup                                                              +1.27 ->  +1.28  =  0.01 s
+  sg1 re-ship: copy donor -> recipient leader                                     +1.28 ->  +1.78  =  0.51 s
+  sg4 re-ship: replication leader -> F1                                           +1.40 ->  +1.90  =  0.50 s
+  sg4 re-ship: INDEX UPDATE (leader merge, gated on F1 holding each block)        +1.40 ->  +1.91  =  0.50 s
+  sg1 re-ship: durable -> TXN_DONE + NARROW                                       +1.92 ->  +1.94  =  0.02 s
+  CLIENT pair A keys in flight (13 keys): outage median (typical -0.12 -> +0.25)  +0.00 ->  +0.25  =  0.25 s
+  CLIENT pair A keys in flight (13 keys): outage max                              +0.00 ->  +1.40  =  1.40 s
+  CLIENT pair A keys in flight: served again (median key)                         +0.00 ->  +0.25  =  0.25 s
+  CLIENT pair A keys on donor (54 keys): outage median (typical -0.09 -> +1.29)   +0.00 ->  +1.29  =  1.29 s
+  CLIENT pair A keys on donor (54 keys): outage max                               +0.00 ->  +1.66  =  1.66 s
+  CLIENT pair A keys on donor: served again (median key)                          +0.00 ->  +1.29  =  1.29 s
+  CLIENT unaffected keys: outage median (probe threads stuck on dead keys)        +0.00 ->  +0.25  =  0.25 s
+  CLIENT unaffected keys: outage max                                              +0.00 ->  +1.59  =  1.59 s
+wrote bd/VD_S2_005.png

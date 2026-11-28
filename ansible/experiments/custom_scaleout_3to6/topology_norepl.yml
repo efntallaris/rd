@@ -1,0 +1,107 @@
+# 3 -> 6 scale-out with NO REPLICATION: one node per shardgroup (2026-11-24).
+#
+# WHY. Every other topology here runs 3 (or 5) nodes per group, so a migrated round is
+# only "done" once the recipient LEADER has forwarded it down the chain and a majority
+# has it. This file removes replication entirely -- each shardgroup is a single-node
+# Raft group -- so the migration is reduced to its irreducible parts:
+#       donor RDMA copy  ->  recipient merge  ->  index update  ->  RECP_DURABLE
+# and the difference against topology_spread3.yml at the same workload, rounds, chunk
+# size and schedule is the cost that replication adds. Nothing else changes.
+#
+# WHAT DISAPPEARS, and why the server is fine with it. Every chain code path is guarded
+# on rdma-chain-followers being non-empty (cluster_rdma.c: chain_cfg at 2666/2909, the
+# catch-up spawn at 4003, the landing_va free at 4058, spawnChainForwardWorker's
+# chain_configured at 4419). start_redisraft_instances.yml derives that option as
+# "every node of this group except me", which is the empty string for a 1-node group,
+# so no chain is established, no CHAIN-FORWARDED is sent, and spawnChainForwardWorker
+# goes straight to backpatchFinalize once the merge is done. The phases that vanish
+# from the figures are therefore absent, not merely unlogged:
+#   Replication to F1 + commit      (no F1)
+#   Async chain replication F1->F2  (no F2)
+#   Replica index update            (no replica)
+# init_redisraft_shardgroups.yml also degrades cleanly: RAFT.CLUSTER INIT runs per
+# group, the JOIN loop is skipped (its `when` drops the leader itself), LINK is
+# unchanged (donor-to-donor only).
+#
+# TWO HARNESS FIXES this topology needs (both committed with it):
+#   scaleout_pairs.py   RDMA CHAIN-WARM is rejected by a node with no followers
+#                       ("not a chain leader"); prepare used to sys.exit on it.
+#                       It now treats that one reply as "nothing to warm".
+#   lincheck/postcheck.py  the `replicas` check demanded >= 2 live members and so
+#                       FAILED by construction here. A group CONFIGURED with one
+#                       member is now checked for being alive and serving instead
+#                       of for cross-replica agreement; a 3-member group that is
+#                       down to one still FAILs exactly as before.
+#
+# PLACEMENT. Donors keep their baseline leaders and ports (redis0:8000, redis1:8001,
+# redis2:8002), so donor-side client traffic is identical to topology_spread3.yml.
+# Recipients take the leader host of each spread3 chain: redis3, redis6, redis9.
+# Link-disjointness is trivial here -- the only transfers are
+#   redis0 -> redis3,  redis1 -> redis6,  redis2 -> redis9
+# three disjoint directed links, and with no chain there is no tail hop to overlap
+# with the next round or the next pair. check_disjoint.py is not needed.
+#
+# MEMORY. One instance per host instead of three, so the pool budget in env.sh
+# (which assumes 3 instances per recipient host) is ~3x oversized here: nothing to
+# tune, it simply fits.
+#
+# ycsb_preconnect MUST be overridden to the three surviving recipient endpoints
+# (10.10.1.4:8000, 10.10.1.7:8001, 10.10.1.10:8002) -- env.sh hardcodes nine.
+# See experiments/2026-11-24_no_replication/run_norepl.sh (PRE1).
+scaleout_slots_per_source: 2730
+
+raft_election_timeout: 1000
+raft_request_timeout: 100
+
+redisraft_shardgroups:
+  - id: sg1
+    role: donor
+    recipient: sg4
+    port: 8000
+    rdma_port: 17777
+    slot_config: "0:5460"
+    nodes:
+      - host: redis0
+        raft_id: 1
+  - id: sg2
+    role: donor
+    recipient: sg5
+    port: 8001
+    rdma_port: 17778
+    slot_config: "5461:10921"
+    nodes:
+      - host: redis1
+        raft_id: 1
+  - id: sg3
+    role: donor
+    recipient: sg6
+    port: 8002
+    rdma_port: 17779
+    slot_config: "10922:16383"
+    nodes:
+      - host: redis2
+        raft_id: 1
+  - id: sg4
+    role: recipient
+    port: 8000
+    rdma_port: 17777
+    slot_config: "0:2729"
+    nodes:
+      - host: redis3
+        raft_id: 1
+  - id: sg5
+    role: recipient
+    port: 8001
+    rdma_port: 17778
+    slot_config: "5461:8190"
+    nodes:
+      - host: redis6
+        raft_id: 1
+  - id: sg6
+    role: recipient
+    port: 8002
+    rdma_port: 17779
+    slot_config: "10922:13651"
+    nodes:
+      - host: redis9
+        raft_id: 1

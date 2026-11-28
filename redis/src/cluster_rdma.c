@@ -421,9 +421,36 @@ static int rdmaWriteFlipSync(int lo, int hi) {
     }
     int dbid_len = (int) (sp - spec);
     const char *node_argv = sp + 1;
+    /* AqRaft 2026-11-24: the node count used to be the literal 3, so this command always
+     * claimed a 3-node recipient whatever the topology. ShardGroupParse reads exactly
+     * 3 + num_slots*4 + num_nodes*2 arguments, so:
+     *   1-node recipient (topology_norepl.yml, no replication) -- the command is two
+     *     arguments SHORT, RAFT.SHARDGROUP answers "wrong number of arguments", the
+     *     worker fails at "per-donor WRITE_FLIP (post-TXN_START) failed" and the whole
+     *     migration gives up without shipping a byte (observed 2026-11-24).
+     *   5-node recipient -- four arguments too MANY. ShardGroupWriteFlip ignores
+     *     ShardGroupParse's `consumed`, so the last two nodes were silently dropped and
+     *     the write-flip spec described 3 of the 5.
+     * node_argv is "<node_id> <addr>" per node, so the count is half its token count.
+     * For the 3-node groups every committed result used, this computes 3 and the
+     * command is byte-identical to the old one. */
+    int ntok = 0;
+    for (const char *q = node_argv; *q != '\0'; ) {
+        while (*q == ' ') q++;
+        if (*q == '\0') break;
+        ntok++;
+        while (*q != '\0' && *q != ' ') q++;
+    }
+    if (ntok < 2 || (ntok % 2) != 0) {
+        serverLog(LL_WARNING,
+            "WRITE_FLIP(jit): rdma-writeflip-spec carries %d node token(s); expected a "
+            "non-zero even number ('<node_id> <addr>' per node)", ntok);
+        return -1;
+    }
+    int n_nodes = ntok / 2;
     sds cmd = sdscatprintf(sdsempty(),
-        "RAFT.SHARDGROUP WRITE_FLIP %d:%d %.*s 1 3 %d %d 1 0 %s",
-        lo, hi, dbid_len, spec, lo, hi, node_argv);
+        "RAFT.SHARDGROUP WRITE_FLIP %d:%d %.*s 1 %d %d %d 1 0 %s",
+        lo, hi, dbid_len, spec, n_nodes, lo, hi, node_argv);
 
     redisContext *ctx = redisConnect("127.0.0.1", server.port);
     if (ctx == NULL || ctx->err) {
@@ -8221,6 +8248,17 @@ static int rdmaReshardTransferHelper(rdmaOutboundLink *L, redisDb *db,
      * waiting for RDMA completions, the rest = posting + CHUNK RPC). */
     long long c_t0 = ustime(), c_reg_us = 0, c_reap_us = 0;
     long long c_regs0 = reg0;
+    /* AqRaft 2026-11-20 FIX 4: the overflow drop below used to be silent.
+     * nship = min(n_blocks, nremote): if a slot grew between PREP and FLIP, its
+     * newest blocks have no landing buffer on the recipient and are NOT shipped.
+     * Nothing counted or logged that, so a write the donor had accepted could go
+     * missing with no trace -- the invariant "every write the donor executes for a
+     * slot is either in a shipped block or in the backpatch" was unenforced and
+     * unobserved. It is the amplifier behind the 2026-11-20 escapes: it is why an
+     * escaped write was lost rather than merely late. With the two NARROW fixes the
+     * donor should execute no writes at all for a flipped slot, so these counters
+     * should stay zero -- which is exactly why they are worth having. */
+    int drop_slots = 0; long long drop_blocks = 0;
     for (int i = 0; i < n_slots; i++) {
         int slot = chosen[i];
 
@@ -8240,6 +8278,16 @@ static int rdmaReshardTransferHelper(rdmaOutboundLink *L, redisDb *db,
              * Each block is RDMA-written straight from its live MR (registered
              * at warm; GetOrRegister covers any block warm missed). */
             int nship = (n_blocks < nremote) ? n_blocks : nremote;
+            if (n_blocks > nremote) {
+                /* AqRaft 2026-11-20 FIX 4: never drop blocks silently. */
+                drop_slots++;
+                drop_blocks += (n_blocks - nremote);
+                serverLog(LL_WARNING,
+                    "RDMA MIGRATE worker: UNSHIPPED BLOCKS slot=%d n_blocks=%d nremote=%d "
+                    "dropping %d newest block(s) -- the recipient has no landing buffer for "
+                    "them, so any write they hold is lost unless the backpatch covers it",
+                    slot, n_blocks, nremote, n_blocks - nremote);
+            }
             for (int k = 0; k < nship; k++) {
                 if (donor_blocks[k] == NULL) continue;
                 uint64_t rptr; uint32_t rkey;
@@ -8465,10 +8513,11 @@ static int rdmaReshardTransferHelper(rdmaOutboundLink *L, redisDb *db,
             if (cr) freeReplyObject(cr);
         }
         serverLog(LL_NOTICE,
-            "RDMA MIGRATE worker: TRANSFER (overlap) finished n=%d bytes=%zu errs=%d chunk_errs=%d chunks=%d transfer_ms=%lld inwindow_reg=%lld rdma_notices=%d",
+            "RDMA MIGRATE worker: TRANSFER (overlap) finished n=%d bytes=%zu errs=%d chunk_errs=%d chunks=%d transfer_ms=%lld inwindow_reg=%lld rdma_notices=%d unshipped_slots=%d unshipped_blocks=%lld",
             n_slots, total_bytes, errs, chunk_errs, chunk_seq,
             (ustime() - transfer_t0) / 1000,
-            blockMrTableRegCount(L->block_mr_tbl) - reg0, n_notice);
+            blockMrTableRegCount(L->block_mr_tbl) - reg0, n_notice,
+            drop_slots, drop_blocks);
     } else {
         /* Legacy path: single end-of-TRANSFER DONE-SLOTS RPC. The recipient
          * also accepts the legacy 2-arg form for back-compat (no tracking). */

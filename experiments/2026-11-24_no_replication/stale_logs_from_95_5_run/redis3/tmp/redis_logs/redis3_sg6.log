@@ -1,0 +1,149 @@
+1445051:C 24 Nov 2026 10:02:41.311 # WARNING Memory overcommit must be enabled! Without it, a background save or replication may fail under low memory condition. Being disabled, it can also cause failures without low memory condition, see https://github.com/jemalloc/jemalloc/issues/1328. To fix this issue add 'vm.overcommit_memory = 1' to /etc/sysctl.conf and then reboot or run the command 'sysctl vm.overcommit_memory=1' for this to take effect.
+1445052:C 24 Nov 2026 10:02:41.312 * oO0OoO0OoO0Oo Redis is starting oO0OoO0OoO0Oo
+1445052:C 24 Nov 2026 10:02:41.312 * Redis version=8.6.2, bits=64, commit=a716c361, modified=1, pid=1445052, just started
+1445052:C 24 Nov 2026 10:02:41.312 * Configuration loaded
+1445052:M 24 Nov 2026 10:02:41.312 * Increased maximum number of open files to 100032 (it was originally set to 1024).
+1445052:M 24 Nov 2026 10:02:41.312 * monotonic clock: POSIX clock_gettime
+1445052:M 24 Nov 2026 10:02:41.315 * Running mode=standalone, port=8002.
+1445052:M 24 Nov 2026 10:02:41.315 * <raft> RedisRaft version 255.255.255 [a716c361]
+1445052:M 24 Nov 2026 10:02:41.315 * <raft> AqRaft Patch 19: rdmaSlotMigStateOverride registered (slot-meta-reply now consults write_redirect_slots_map)
+1445052:M 24 Nov 2026 10:02:41.315 * <raft> AqRaft: rdmaSlotLocallyOwned registered (handover gate bounded to slots we advertise)
+1445052:M 24 Nov 2026 10:02:41.321 * <raft> Raft module loaded, state is 'uninitialized'
+1445052:M 24 Nov 2026 10:02:41.321 * Module 'raft' loaded from /users/entall/rd/redisraft/redisraft.so
+1445052:M 24 Nov 2026 10:02:41.322 * Recipient backpatch dispatcher + 8 pool workers started (Phase 4d).
+1445052:M 24 Nov 2026 10:02:41.322 * AqRaft: bgMergeInit — 16384 cluster-independent per-slot rwlocks armed (rdma-merge-background on)
+1445052:M 24 Nov 2026 10:02:41.322 * Server initialized
+1445052:M 24 Nov 2026 10:02:41.324 * Ready to accept connections tcp
+1445052:M 24 Nov 2026 10:02:41.324 # WARNING: Redis does not require authentication and is not protected by network restrictions. Redis will accept connections from any IP address on any network interface.
+1445052:M 24 Nov 2026 10:02:41.324 * RDMA migration allocator initialized — r_allocator is now the default kvobj allocator for cluster-mode string adds. Skip-lock policy (cluster-rdma-allocator-skip-lock): disabled
+1445052:M 24 Nov 2026 10:02:41.350 * rdmamig_keeper_create: bound 10.10.1.4 (ens1f1np1) dev=mlx5_3 pd=0x7ffacc00f5d0
+1445052:M 24 Nov 2026 10:02:43.777 * RDMA LANDING-PREREG: 5 landing pools ready (2214600960 B each, 1056 blocks, pd=0x7ffacc00f5d0) in 2427 ms [startup, off-main]
+1445052:M 24 Nov 2026 10:02:44.052 * CHAIN FOLLOWER-PREREG: 5/5 follower pools ready (1436549120 B each, pd=0x7ffacc00f5d0) in 2701 ms [startup, off-main]
+1445052:M 24 Nov 2026 10:02:47.813 # Missing implement of connection type tls
+1445052:M 24 Nov 2026 10:03:26.418 * <raft> Joined Raft cluster, node id: 2, dbid: 14eb4f80bf4daa1c31338ca2c21530f9
+1445052:M 24 Nov 2026 10:03:26.419 * <raft> Cluster Membership: term:0 index:0 nodes: id=2,voting=0,active=1,addr=-
+1445052:M 24 Nov 2026 10:03:26.523 * <raft> Cluster Membership: term:1 index:2 nodes: id=2,voting=0,active=1,addr=- id=1,voting=1,active=1,addr=10.10.1.10:8002
+1445052:M 24 Nov 2026 10:03:28.685 * <raft> Cluster Membership: term:1 index:5 nodes: id=2,voting=1,active=1,addr=- id=1,voting=1,active=1,addr=10.10.1.10:8002 id=3,voting=0,active=1,addr=10.10.1.5:8002
+1445052:M 24 Nov 2026 10:04:35.552 * CHAIN: rdmamig_server bootstrapped on port 18779 (lazy)
+1445052:M 24 Nov 2026 10:04:35.552 * CHAIN-INIT-QP: sess=900000000000000000; rdmamig_server up, awaiting upstream RDMA connect on port 18779
+1445052:M 24 Nov 2026 10:04:35.552 * rdma_server: listen_thread entered, calling rdma_listen on port 18779
+1445052:M 24 Nov 2026 10:04:35.552 * rdma_server: listening on port 18779, accept loop running
+1445052:M 24 Nov 2026 10:04:35.560 * rdma_server: incoming connection request, calling rdma_accept
+1445052:M 24 Nov 2026 10:04:35.561 * rdma_server: connection accepted, cm_id=0x7ff668000ec0 (latest)
+1445052:M 24 Nov 2026 10:04:35.562 * CHAIN-PREP: sess=900000000000000000 warm-up -- QPs only, no ring pool claimed (next real session takes pool[0])
+1445052:M 24 Nov 2026 10:04:35.562 * RDMA CHAIN-PREP: sess=900000000000000000 pool_bytes=0 addr=0x0 rkey=0x0 (warm-up: QPs only, no landing pool)
+1445052:M 24 Nov 2026 10:04:35.562 * RAFT.MGN-LOG RECEIVED (async) acked
+1445052:M 24 Nov 2026 10:04:35.574 * RDMA CHAIN-WIRE: sess=900000000000000000 pos=1/2 pred=-:0 succ=redis4:8002 rdma=18779 (addr=0x0 rkey=0x0) leader=redis9.entall-326882.streamstore-pg0.utah.cloudlab.us:8002 tail=0 qp_up=0 qp_work_enqueued=1
+1445052:M 24 Nov 2026 10:04:35.574 * CHAIN worker thread started
+1445052:M 24 Nov 2026 10:04:35.583 * CHAIN worker: sess=900000000000000000 outgoing RDMA QP to redis4:18779 established (forward_src_buf=(nil))
+1445052:M 24 Nov 2026 10:05:15.260 * <raft> MGN_RECP_TXN_START applied: payload="register_id=open-1 slots=10922-11603 n=682 donor=redis2.entall-326882.streamstore-pg0.utah.cloudlab.us:8002"
+1445052:M 24 Nov 2026 10:05:15.264 * <raft> MGN_RECP_TXN_START applied: payload="register_id=1315619-0 slots=10922-11603 n=682 donor=redis2.entall-326882.streamstore-pg0.utah.cloudlab.us:8002"
+1445052:M 24 Nov 2026 10:05:15.271 * CHAIN-PREP: sess=700095539915271274 using ring pool[0] @ 0x7ff9efffd000 (1430257664 B) rkey=0x1fe191
+1445052:M 24 Nov 2026 10:05:15.271 * RDMA CHAIN-PREP: sess=700095539915271274 pool_bytes=1476395008 addr=0x7ff9efffd000 rkey=0x1fe191
+1445052:M 24 Nov 2026 10:05:15.271 * RAFT.MGN-LOG RECEIVED (async) acked
+1445052:M 24 Nov 2026 10:05:15.273 * RDMA CHAIN-WIRE: sess=700095539915271274 pos=1/2 pred=-:0 succ=redis4:8002 rdma=0 (addr=0x7fe707ffd000 rkey=0x1be655) leader=redis9.entall-326882.streamstore-pg0.utah.cloudlab.us:8002 tail=0 qp_up=0 qp_work_enqueued=1
+1445052:M 24 Nov 2026 10:05:15.273 * CHAIN worker: sess=700095539915271274 reusing existing QP to successor redis4 (skip create/connect)
+1445052:M 24 Nov 2026 10:05:15.307 * CHAIN worker: sess=700095539915271274 outgoing RDMA QP to redis4:0 established (forward_src_buf=0x7ff9efa03000)
+1445052:M 24 Nov 2026 10:05:15.546 * CHAIN view: slots=10922-11603 sess=700095539915271274 reason=establish ver=1 chain=redis3:8002,redis4:8002 holders=- out=-
+1445052:M 24 Nov 2026 10:05:15.818 * <raft> MGN_RECP_TXN_START applied: payload="register_id=open-2 slots=11604-12285 n=682 donor=redis2.entall-326882.streamstore-pg0.utah.cloudlab.us:8002"
+1445052:M 24 Nov 2026 10:05:15.835 * <raft> MGN_RECP_TXN_START applied: payload="register_id=1315619-1 slots=11604-12285 n=682 donor=redis2.entall-326882.streamstore-pg0.utah.cloudlab.us:8002"
+1445052:M 24 Nov 2026 10:05:15.842 * CHAIN-PREP: sess=700095539915271275 using ring pool[1] @ 0x7ff90bffd000 (1430257664 B) rkey=0x1fe595
+1445052:M 24 Nov 2026 10:05:15.842 * RDMA CHAIN-PREP: sess=700095539915271275 pool_bytes=1476395008 addr=0x7ff90bffd000 rkey=0x1fe595
+1445052:M 24 Nov 2026 10:05:15.842 * RAFT.MGN-LOG RECEIVED (async) acked
+1445052:M 24 Nov 2026 10:05:15.843 * RDMA CHAIN-WIRE: sess=700095539915271275 pos=1/2 pred=-:0 succ=redis4:8002 rdma=0 (addr=0x7fe623ffd000 rkey=0x1be958) leader=redis9.entall-326882.streamstore-pg0.utah.cloudlab.us:8002 tail=0 qp_up=0 qp_work_enqueued=1
+1445052:M 24 Nov 2026 10:05:15.843 * CHAIN worker: sess=700095539915271275 reusing existing QP to successor redis4 (skip create/connect)
+1445052:M 24 Nov 2026 10:05:15.844 * CHAIN view: slots=11604-12285 sess=700095539915271275 reason=establish ver=1 chain=redis3:8002,redis4:8002 holders=- out=-
+1445052:M 24 Nov 2026 10:05:15.895 * CHAIN worker: sess=700095539915271275 outgoing RDMA QP to redis4:0 established (forward_src_buf=0x7ff9efa03028)
+1445052:M 24 Nov 2026 10:05:15.897 * RDMA CHAIN-FORWARDED: sess=700095539915271274 length=1430257664 n_slots=682 tail=0 (forward enqueued=1)
+1445052:M 24 Nov 2026 10:05:15.897 * <raft> RAFT.MGN-RECEIVED: sess=700095539915271274 len=1430257664 pos=1 (reported on AppendEntries replies)
+1445052:M 24 Nov 2026 10:05:15.897 * RAFT.MGN-LOG RECEIVED (async) acked
+1445052:M 24 Nov 2026 10:05:15.909 * <raft> MGN_RECP_DURABLE applied: payload="sess=1 slots=10922-11603 n_slots=682 applied=12204 clobber_skipped=189"
+1445052:M 24 Nov 2026 10:05:16.384 * <raft> MGN_RECP_TXN_START applied: payload="register_id=open-3 slots=12286-12967 n=682 donor=redis2.entall-326882.streamstore-pg0.utah.cloudlab.us:8002"
+1445052:M 24 Nov 2026 10:05:16.399 * <raft> MGN_RECP_TXN_START applied: payload="register_id=1315619-2 slots=12286-12967 n=682 donor=redis2.entall-326882.streamstore-pg0.utah.cloudlab.us:8002"
+1445052:M 24 Nov 2026 10:05:16.406 * CHAIN-PREP: sess=700095539915271276 using ring pool[2] @ 0x7ff82fffa000 (1430257664 B) rkey=0x1fe999
+1445052:M 24 Nov 2026 10:05:16.406 * RDMA CHAIN-PREP: sess=700095539915271276 pool_bytes=1476395008 addr=0x7ff82fffa000 rkey=0x1fe999
+1445052:M 24 Nov 2026 10:05:16.406 * RAFT.MGN-LOG RECEIVED (async) acked
+1445052:M 24 Nov 2026 10:05:16.407 * RDMA CHAIN-WIRE: sess=700095539915271276 pos=1/2 pred=-:0 succ=redis4:8002 rdma=0 (addr=0x7fe547ffa000 rkey=0x1bed5c) leader=redis9.entall-326882.streamstore-pg0.utah.cloudlab.us:8002 tail=0 qp_up=0 qp_work_enqueued=1
+1445052:M 24 Nov 2026 10:05:16.409 * CHAIN view: slots=12286-12967 sess=700095539915271276 reason=establish ver=1 chain=redis3:8002,redis4:8002 holders=- out=-
+1445052:M 24 Nov 2026 10:05:16.448 * CHAIN recipe: sess=700095539915271274 attempt=0 wrote 1430257664 bytes to redis4:8002 (wired link, 551 ms)
+1445052:M 24 Nov 2026 10:05:16.449 * CHAIN recipe: sess=700095539915271274 attempt=0 token handed to redis4:8002 (data sent, 0 followers after it)
+1445052:M 24 Nov 2026 10:05:16.449 * CHAIN worker: sess=700095539915271276 reusing existing QP to successor redis4 (skip create/connect)
+1445052:M 24 Nov 2026 10:05:16.451 * AqRaft tombstones: session closed for 1 slots in 10960-10960, dropped 1 tombstones
+1445052:M 24 Nov 2026 10:05:16.451 * AqRaft tombstones: session closed for 1 slots in 10943-10943, dropped 1 tombstones
+1445052:M 24 Nov 2026 10:05:16.452 * AqRaft tombstones: session closed for 1 slots in 10975-10975, dropped 1 tombstones
+1445052:M 24 Nov 2026 10:05:16.455 * AqRaft tombstones: session closed for 1 slots in 11138-11138, dropped 1 tombstones
+1445052:M 24 Nov 2026 10:05:16.457 * AqRaft tombstones: session closed for 1 slots in 11287-11287, dropped 1 tombstones
+1445052:M 24 Nov 2026 10:05:16.461 * AqRaft tombstones: session closed for 1 slots in 11461-11461, dropped 1 tombstones
+1445052:M 24 Nov 2026 10:05:16.461 * AqRaft tombstones: session closed for 1 slots in 11522-11522, dropped 1 tombstones
+1445052:M 24 Nov 2026 10:05:16.462 * AqRaft tombstones: session closed for 1 slots in 11600-11600, dropped 1 tombstones
+1445052:M 24 Nov 2026 10:05:16.462 * AqRaft tombstones: session closed for 1 slots in 11575-11575, dropped 1 tombstones
+1445052:M 24 Nov 2026 10:05:16.463 * AqRaft tombstones: session closed for 1 slots in 11598-11598, dropped 1 tombstones
+1445052:M 24 Nov 2026 10:05:16.464 * CHAIN: ring pool[0] @ 0x7ff9efffd000 retired (now live keyspace storage)
+1445052:M 24 Nov 2026 10:05:16.464 * CHAIN apply: sess=700095539915271274 n_slots=682 staged=12393 consumed=1430257664/1476395008 bytes [register+main-merge, Patch 29]
+1445052:M 24 Nov 2026 10:05:16.464 * INDEX-UPDATE done: role=follower sess=700095539915271274 slots=10922-11603 n=682
+1445052:M 24 Nov 2026 10:05:16.467 * RDMA CHAIN-FORWARDED: sess=700095539915271275 length=1430257664 n_slots=682 tail=0 (forward enqueued=1)
+1445052:M 24 Nov 2026 10:05:16.468 * <raft> RAFT.MGN-RECEIVED: sess=700095539915271275 len=1430257664 pos=1 (reported on AppendEntries replies)
+1445052:M 24 Nov 2026 10:05:16.468 * RAFT.MGN-LOG RECEIVED (async) acked
+1445052:M 24 Nov 2026 10:05:16.480 * <raft> MGN_RECP_DURABLE applied: payload="sess=2 slots=11604-12285 n_slots=682 applied=12345 clobber_skipped=237"
+1445052:M 24 Nov 2026 10:05:16.502 * CHAIN worker: sess=700095539915271276 outgoing RDMA QP to redis4:0 established (forward_src_buf=0x7ff9efa03050)
+1445052:M 24 Nov 2026 10:05:16.936 * <raft> MGN_RECP_TXN_START applied: payload="register_id=open-4 slots=12968-13651 n=684 donor=redis2.entall-326882.streamstore-pg0.utah.cloudlab.us:8002"
+1445052:M 24 Nov 2026 10:05:16.948 * <raft> MGN_RECP_TXN_START applied: payload="register_id=1315619-3 slots=12968-13651 n=684 donor=redis2.entall-326882.streamstore-pg0.utah.cloudlab.us:8002"
+1445052:M 24 Nov 2026 10:05:16.953 * CHAIN-PREP: sess=700095539915271277 using ring pool[3] @ 0x7ff753ff7000 (1434451968 B) rkey=0x1fec9b
+1445052:M 24 Nov 2026 10:05:16.953 * RDMA CHAIN-PREP: sess=700095539915271277 pool_bytes=1476395008 addr=0x7ff753ff7000 rkey=0x1fec9b
+1445052:M 24 Nov 2026 10:05:16.954 * RAFT.MGN-LOG RECEIVED (async) acked
+1445052:M 24 Nov 2026 10:05:16.955 * RDMA CHAIN-WIRE: sess=700095539915271277 pos=1/2 pred=-:0 succ=redis4:8002 rdma=0 (addr=0x7fe46bff7000 rkey=0x1bf45e) leader=redis9.entall-326882.streamstore-pg0.utah.cloudlab.us:8002 tail=0 qp_up=0 qp_work_enqueued=1
+1445052:M 24 Nov 2026 10:05:16.957 * CHAIN view: slots=12968-13651 sess=700095539915271277 reason=establish ver=1 chain=redis3:8002,redis4:8002 holders=- out=-
+1445052:M 24 Nov 2026 10:05:17.032 * RDMA CHAIN-FORWARDED: sess=700095539915271276 length=1430257664 n_slots=682 tail=0 (forward enqueued=1)
+1445052:M 24 Nov 2026 10:05:17.032 * <raft> RAFT.MGN-RECEIVED: sess=700095539915271276 len=1430257664 pos=1 (reported on AppendEntries replies)
+1445052:M 24 Nov 2026 10:05:17.032 * RAFT.MGN-LOG RECEIVED (async) acked
+1445052:M 24 Nov 2026 10:05:17.044 * CHAIN recipe: sess=700095539915271275 attempt=0 wrote 1430257664 bytes to redis4:8002 (wired link, 542 ms)
+1445052:M 24 Nov 2026 10:05:17.045 * CHAIN recipe: sess=700095539915271275 attempt=0 token handed to redis4:8002 (data sent, 0 followers after it)
+1445052:M 24 Nov 2026 10:05:17.045 * CHAIN worker: sess=700095539915271277 reusing existing QP to successor redis4 (skip create/connect)
+1445052:M 24 Nov 2026 10:05:17.047 * <raft> MGN_RECP_DURABLE applied: payload="sess=3 slots=12286-12967 n_slots=682 applied=12390 clobber_skipped=236"
+1445052:M 24 Nov 2026 10:05:17.049 * AqRaft tombstones: session closed for 1 slots in 11712-11712, dropped 1 tombstones
+1445052:M 24 Nov 2026 10:05:17.049 * AqRaft tombstones: session closed for 1 slots in 11738-11738, dropped 1 tombstones
+1445052:M 24 Nov 2026 10:05:17.050 * AqRaft tombstones: session closed for 1 slots in 11784-11784, dropped 1 tombstones
+1445052:M 24 Nov 2026 10:05:17.051 * AqRaft tombstones: session closed for 1 slots in 11861-11861, dropped 1 tombstones
+1445052:M 24 Nov 2026 10:05:17.052 * AqRaft tombstones: session closed for 1 slots in 11924-11924, dropped 1 tombstones
+1445052:M 24 Nov 2026 10:05:17.054 * AqRaft tombstones: session closed for 1 slots in 12048-12048, dropped 1 tombstones
+1445052:M 24 Nov 2026 10:05:17.059 * CHAIN: ring pool[1] @ 0x7ff90bffd000 retired (now live keyspace storage)
+1445052:M 24 Nov 2026 10:05:17.059 * CHAIN apply: sess=700095539915271275 n_slots=682 staged=12582 consumed=1430257664/1476395008 bytes [register+main-merge, Patch 29]
+1445052:M 24 Nov 2026 10:05:17.059 * INDEX-UPDATE done: role=follower sess=700095539915271275 slots=11604-12285 n=682
+1445052:M 24 Nov 2026 10:05:17.098 * CHAIN worker: sess=700095539915271277 outgoing RDMA QP to redis4:0 established (forward_src_buf=0x7ff9efa03078)
+1445052:M 24 Nov 2026 10:05:17.583 * RDMA CHAIN-FORWARDED: sess=700095539915271277 length=1434451968 n_slots=684 tail=0 (forward enqueued=1)
+1445052:M 24 Nov 2026 10:05:17.583 * <raft> RAFT.MGN-RECEIVED: sess=700095539915271277 len=1434451968 pos=1 (reported on AppendEntries replies)
+1445052:M 24 Nov 2026 10:05:17.583 * RAFT.MGN-LOG RECEIVED (async) acked
+1445052:M 24 Nov 2026 10:05:17.603 * <raft> MGN_RECP_DURABLE applied: payload="sess=4 slots=12968-13651 n_slots=684 applied=12187 clobber_skipped=280"
+1445052:M 24 Nov 2026 10:05:17.639 * CHAIN recipe: sess=700095539915271276 attempt=0 wrote 1430257664 bytes to redis4:8002 (wired link, 541 ms)
+1445052:M 24 Nov 2026 10:05:17.639 * CHAIN recipe: sess=700095539915271276 attempt=0 token handed to redis4:8002 (data sent, 0 followers after it)
+1445052:M 24 Nov 2026 10:05:17.641 * AqRaft tombstones: session closed for 1 slots in 12311-12311, dropped 1 tombstones
+1445052:M 24 Nov 2026 10:05:17.641 * AqRaft tombstones: session closed for 1 slots in 12300-12300, dropped 1 tombstones
+1445052:M 24 Nov 2026 10:05:17.642 * AqRaft tombstones: session closed for 1 slots in 12355-12355, dropped 1 tombstones
+1445052:M 24 Nov 2026 10:05:17.642 * AqRaft tombstones: session closed for 1 slots in 12379-12379, dropped 1 tombstones
+1445052:M 24 Nov 2026 10:05:17.647 * AqRaft tombstones: session closed for 1 slots in 12623-12623, dropped 1 tombstones
+1445052:M 24 Nov 2026 10:05:17.647 * AqRaft tombstones: session closed for 1 slots in 12680-12680, dropped 1 tombstones
+1445052:M 24 Nov 2026 10:05:17.647 * AqRaft tombstones: session closed for 1 slots in 12673-12673, dropped 1 tombstones
+1445052:M 24 Nov 2026 10:05:17.649 * AqRaft tombstones: session closed for 1 slots in 12743-12743, dropped 1 tombstones
+1445052:M 24 Nov 2026 10:05:17.650 * AqRaft tombstones: session closed for 1 slots in 12829-12829, dropped 1 tombstones
+1445052:M 24 Nov 2026 10:05:17.651 * AqRaft tombstones: session closed for 1 slots in 12882-12882, dropped 1 tombstones
+1445052:M 24 Nov 2026 10:05:17.653 * CHAIN: ring pool[2] @ 0x7ff82fffa000 retired (now live keyspace storage)
+1445052:M 24 Nov 2026 10:05:17.653 * CHAIN apply: sess=700095539915271276 n_slots=682 staged=12626 consumed=1430257664/1476395008 bytes [register+main-merge, Patch 29]
+1445052:M 24 Nov 2026 10:05:17.653 * INDEX-UPDATE done: role=follower sess=700095539915271276 slots=12286-12967 n=682
+1445052:M 24 Nov 2026 10:05:18.181 * CHAIN recipe: sess=700095539915271277 attempt=0 wrote 1434451968 bytes to redis4:8002 (wired link, 541 ms)
+1445052:M 24 Nov 2026 10:05:18.182 * CHAIN recipe: sess=700095539915271277 attempt=0 token handed to redis4:8002 (data sent, 0 followers after it)
+1445052:M 24 Nov 2026 10:05:18.185 * AqRaft tombstones: session closed for 1 slots in 13085-13085, dropped 1 tombstones
+1445052:M 24 Nov 2026 10:05:18.186 * AqRaft tombstones: session closed for 1 slots in 13122-13122, dropped 1 tombstones
+1445052:M 24 Nov 2026 10:05:18.186 * AqRaft tombstones: session closed for 1 slots in 13131-13131, dropped 1 tombstones
+1445052:M 24 Nov 2026 10:05:18.186 * AqRaft tombstones: session closed for 1 slots in 13137-13137, dropped 1 tombstones
+1445052:M 24 Nov 2026 10:05:18.187 * AqRaft tombstones: session closed for 1 slots in 13182-13182, dropped 1 tombstones
+1445052:M 24 Nov 2026 10:05:18.190 * AqRaft tombstones: session closed for 1 slots in 13395-13395, dropped 1 tombstones
+1445052:M 24 Nov 2026 10:05:18.191 * AqRaft tombstones: session closed for 1 slots in 13456-13456, dropped 1 tombstones
+1445052:M 24 Nov 2026 10:05:18.193 * AqRaft tombstones: session closed for 1 slots in 13529-13529, dropped 1 tombstones
+1445052:M 24 Nov 2026 10:05:18.193 * AqRaft tombstones: session closed for 1 slots in 13531-13531, dropped 1 tombstones
+1445052:M 24 Nov 2026 10:05:18.193 * AqRaft tombstones: session closed for 1 slots in 13535-13535, dropped 1 tombstones
+1445052:M 24 Nov 2026 10:05:18.193 * AqRaft tombstones: session closed for 1 slots in 13558-13558, dropped 1 tombstones
+1445052:M 24 Nov 2026 10:05:18.193 * AqRaft tombstones: session closed for 1 slots in 13588-13588, dropped 1 tombstones
+1445052:M 24 Nov 2026 10:05:18.194 * AqRaft tombstones: session closed for 1 slots in 13634-13634, dropped 1 tombstones
+1445052:M 24 Nov 2026 10:05:18.195 * CHAIN: ring pool[3] @ 0x7ff753ff7000 retired (now live keyspace storage)
+1445052:M 24 Nov 2026 10:05:18.195 * CHAIN apply: sess=700095539915271277 n_slots=684 staged=12467 consumed=1434451968/1476395008 bytes [register+main-merge, Patch 29]
+1445052:M 24 Nov 2026 10:05:18.195 * INDEX-UPDATE done: role=follower sess=700095539915271277 slots=12968-13651 n=684

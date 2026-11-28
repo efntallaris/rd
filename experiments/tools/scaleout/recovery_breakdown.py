@@ -309,6 +309,37 @@ for (g, h, i), e in tr.items():
         bars.append((L_BG, e["start"], end, "bg" + PAIR_OF[g], ""))
 
 # ---- client: probe outage per key class --------------------------------------------------------
+# AqRaft 2026-11-20: migration id -> the round's first slot. MGN_TXN_START's sess= IS the
+# migration id the worker then runs under, so this maps each round (including a re-ship, which
+# carries its own 8e17+ id) to the slot range it moves. paper_recovery numbers the bars from
+# this: numbering by arrival order mislabels every re-ship, because a re-ship and a fresh round
+# dispatched by the recovery path are indistinguishable without the range.
+# Keyed by (donor group, sess): the three donors each number their sessions from 1, so a map
+# keyed on sess alone has sg1's round 1 overwritten by sg3's and every bar inherits the wrong
+# slot range (measured: pair A came out with sg3's 10922.. ranges).
+# Keyed by TIME, not by session id. A session id is not unique: when a donor leader dies
+# its successor restarts numbering from 1, so in S2 "sess=1" is slots 0-681 on the old
+# leader and slots 682-1363 on the new one. Keying on (group, sess) let the second
+# overwrite the first, and round 1 was drawn as round 2 -- in S2, S5 and S9 alike. The
+# round that a TRANSFER belongs to is the MGN_TXN_START most recently applied for that
+# group before the copy began, which no renumbering can confuse.
+TXN_STARTS = {}
+for t, h, g, x in ev:
+    m = re.search(r"MGN_TXN_START applied: payload=\"sess=\d+ slots=(\d+)-(\d+)", x)
+    if m and g in ("sg1", "sg2", "sg3"):
+        TXN_STARTS.setdefault(g, set()).add((round(t, 3), int(m.group(1))))
+TXN_STARTS = {g: sorted(v) for g, v in TXN_STARTS.items()}
+
+def lo_at(g, t):
+    """First slot of the round whose MGN_TXN_START most recently precedes `t`."""
+    best = None
+    for ts, lo in TXN_STARTS.get(g, ()):
+        if ts <= t + 0.05:
+            best = lo
+        else:
+            break
+    return best
+
 own = {}     # (pair, lo, hi) -> (txn_start t, narrow t)
 for t, h, g, x in ev:
     m = re.search(r"MGN_TXN_START applied: payload=\"sess=\d+ slots=(\d+)-(\d+)", x)
@@ -458,7 +489,7 @@ for (g, h, i), e in sorted(tr.items(), key=lambda kv: kv[1].get("start", 0)):
                 and e["start"] < 0 and any(0 <= k - k0 < 5 for k, _h in kills)):
             rounds_out.append({"pair": PAIR_OF[g], "reship": False, "ok": False, "setup": True,
                                "copy": [e["start"], None], "repl": [None, None], "idx": [None, None],
-                               "async": [None, None], "async_wait": None, "done": None,
+                               "async": [None, None], "async_wait": None, "async_gone": False, "done": None,
                                "adopted": None, "held": None})
         continue
     rg = PAIRS[PAIR_OF[g]][1]
@@ -470,6 +501,24 @@ for (g, h, i), e in sorted(tr.items(), key=lambda kv: kv[1].get("start", 0)):
     # 10M keys: a new leader's chain waited 1 s on the dead old leader, round 2 showed no replication)
     fp = first(r"forward FIRST-POST", [rg], after=e["TRANSFER"] - 0.05, before=min(e.get("DONE", nxt), nxt))
     wr = first(r"wrote \d+ bytes .*leader → F1", [rg], after=fp) if fp is not None else None
+    # Is there a chain at all? The recipient leader logs "AqRaft chain: batch ... ->
+    # chain_sess=" only when rdma-chain-followers is non-empty, i.e. only when the group
+    # has more than one node. With topology_norepl.yml (one node per shardgroup) it never
+    # does, so there is no "forward FIRST-POST" and the index-update bar had no start at
+    # all -- the phase that DOES still happen (the leader's merge) vanished from the figure.
+    no_chain = first(r"AqRaft chain: batch node=\S+ mig_id=%s -> chain_sess=" % i,
+                     [rg], after=e["TRANSFER"] - 0.2, before=nxt) is None
+    # The chain-independent anchor is the arrival of the round's FIRST chunk, which is what
+    # releases the merge (and, where there is one, the forward). Checked against the
+    # 3-replica deep HEALTHY run of 2026-11-20: in all 12 of its rounds this line and
+    # "forward FIRST-POST" carry the SAME millisecond, so an index bar anchored here is
+    # directly comparable to one anchored on FIRST-POST. The two only diverge after a
+    # recipient-leader crash, where the chain waits on the dead peer (S2 and S9: +2.5 s),
+    # which is why fp still wins wherever it exists.
+    ix = fp
+    if fp is None and no_chain:
+        ix = first(r"DONE-SLOTS-CHUNK: from \S+ mig_id=%s seq=0 " % i, [rg],
+                   after=e["TRANSFER"] - 0.05, before=min(e.get("DONE", nxt), nxt))
     md = first(r"bg-merge: session mig_id=%s merge_done" % i, [rg], after=e["TRANSFER"]) if "BACKPATCH" in e else None
     # The leader's background merge runs alongside the forward, gated per BLOCK (not per announced
     # chunk), so it starts when the forward starts: merge_done's own "wall_since_first" puts the
@@ -524,6 +573,15 @@ for (g, h, i), e in sorted(tr.items(), key=lambda kv: kv[1].get("start", 0)):
         # test hook held F1's forward 6 s, across the crash)
         if a0 is not None and asy[0] is not None and asy[0] - a0 > 0.1:
             asy_wait = [a0, asy[0]]
+    # No F1 -> F2 hop for this round because there is no F2 any more: after a recipient leader
+    # crash the dead node is dropped when the chain is re-established, the group is down to one
+    # live follower, and the majority hop already reaches it (the leader logs "pos=1/1 ... tail=1").
+    # The async lane is then empty for every round after the crash, which reads as missing data
+    # unless the figure says why (AqRaft 2026-11-20).
+    asy_gone = False
+    if cs is not None and asy[0] is None:
+        asy_gone = first(r"CHAIN: sess=%s dropped \d+ dead follower\(s\) at establish" % S,
+                         [rg], after=e["TRANSFER"] - 0.2) is not None
     # When EACH recipient replica finished its own index update of this round. The leader logs
     # "INDEX-UPDATE done: role=leader sess=<mig_id>"; every follower logs role=follower under the
     # round's chain_sess, so the two session ids below name exactly this round's lines. Collected
@@ -546,13 +604,18 @@ for (g, h, i), e in sorted(tr.items(), key=lambda kv: kv[1].get("start", 0)):
     # F1 had not started when the leader died (S10/C5: a test hook held the forward): the leader
     # was holding the round, waiting to forward it -- the phase the crash cut.
     held = None
-    if not ("DONE" in e or dur is not None) and cend is not None and cend < 0 and fp is None:
+    # (not when there is no chain to forward down: nothing is ever "held" then)
+    if (not ("DONE" in e or dur is not None) and cend is not None and cend < 0
+            and fp is None and not no_chain):
         hk = first(r"TEST HOOK before_forward", [rg], after=e["TRANSFER"], before=0)
         held = [hk if hk is not None else cend, 0.0]
-    rounds_out.append({"pair": PAIR_OF[g], "reship": int(i) >= 800000000000000000,
+    rounds_out.append({"pair": PAIR_OF[g], "lo": lo_at(g, e["TRANSFER"]),
+                       "reship": int(i) >= 800000000000000000,
                        "ok": "DONE" in e or dur is not None,
-                       "copy": [e["TRANSFER"], cend], "repl": [fp, wr], "idx": [fp, md],
-                       "async": asy, "async_wait": asy_wait, "done": e.get("DONE", dur), "adopted": adopted,
+                       "copy": [e["TRANSFER"], cend], "repl": [fp, wr], "idx": [ix, md],
+                       "no_chain": no_chain,
+                       "async": asy, "async_wait": asy_wait, "async_gone": asy_gone,
+                       "done": e.get("DONE", dur), "adopted": adopted,
                        "held": held, "idx_done": idx_done})
 
 # phases as JSON next to the figure (for compact paper figures: paper_recovery.py)

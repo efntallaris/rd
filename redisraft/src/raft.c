@@ -164,6 +164,34 @@ static KeysStatus validateKeyExistence(RedisRaftCtx *rr, RaftRedisCommandArray *
  * 3) a shardgroup marked as local (i.e. corresponding to this cluster) that owns the slot as an importing slot and
  *    has a RaftRedisCommandArray marked as asking
  */
+/* AqRaft 2026-11-19 DIAGNOSTIC (instrumentation only, no behaviour change).
+ *
+ * Deep mode fails linearizability because the DONOR executes a few writes for
+ * slots it has already WRITE_FLIPped to the recipient; the ones late enough to
+ * miss the BACKPATCH staging cut-off are never shipped, so the recipient's
+ * merged copy is stale while reporting itself authoritative. Measured on the
+ * link-disjoint placement: pairwise 0 escapes in 4/4 runs, deep 7 (D3_r1) and
+ * 3 (D5_r1), and all 3 violating keys are the longest-latency escapes.
+ *
+ * Every accept path in validateRaftRedisCommandArray requires sg->local, and a
+ * write on a flipped slot must never reach one (getSlotShardGroup returns the
+ * external recipient sg first, which is !local => -MOVED). So "is_write &&
+ * ever-flipped && sg->local" is exactly the anomaly, whatever produced it.
+ *
+ * g_flipped_once[] is set at WRITE_FLIP and never cleared, so the probe still
+ * fires if write_redirect_slots_map[slot] was wiped -- which distinguishes the
+ * two candidate mechanisms:
+ *   wr=nil  -> the redirect entry was cleared (NARROW's clear loop at the
+ *              re-narrow block wipes EVERY slot pointing at the recipient,
+ *              including rounds deep has flipped but not finished, and the
+ *              re-add restores only lo..hi).
+ *   wr=set  -> the redirect entry was live and the write was admitted anyway,
+ *              i.e. an admission path that bypasses the Patch 13 shortcut.
+ * Capped so a wrong hypothesis cannot flood the log. */
+#define AQ_FLIP_PROBE_MAX 200
+static unsigned char g_flipped_once[REDIS_RAFT_HASH_SLOTS];
+static int g_flip_probe_hits = 0;
+
 static ShardGroup *getSlotShardGroup(RedisRaftCtx *rr, unsigned int slot, bool asking, bool is_write)
 {
     /* AqRaft Patch 13: write-flip early-redirect — writes for slots in the
@@ -269,6 +297,30 @@ static RRStatus validateRaftRedisCommandArray(RedisRaftCtx *rr, RedisModuleCtx *
         }
 
         return RR_ERROR;
+    }
+
+    /* AqRaft 2026-11-19 DIAGNOSTIC: see g_flipped_once[] above. Reached only
+     * when sg is LOCAL, so every path below this point accepts the command. */
+    if (is_write && slot <= REDIS_RAFT_HASH_MAX_SLOT && g_flipped_once[slot] &&
+        g_flip_probe_hits < AQ_FLIP_PROBE_MAX) {
+        g_flip_probe_hits++;
+        ShardingInfo *dsi = rr->sharding_info;
+        ShardGroup *dwr = dsi->write_redirect_slots_map[slot];
+        ShardGroup *dst = dsi->stable_slots_map[slot];
+        ShardGroup *dmg = dsi->migrating_slots_map[slot];
+        ShardGroup *dim = dsi->importing_slots_map[slot];
+        const char *cmdname = "?";
+        if (cmds->len > 0 && cmds->commands[0]->argc > 0) {
+            cmdname = RedisModule_StringPtrLen(cmds->commands[0]->argv[0], NULL);
+        }
+        LOG_WARNING("AQ-FLIP-ESCAPE #%d slot=%u cmd=%s asking=%d slot_type=%d "
+                    "wr=%s stable=%s migrating=%s importing=%s",
+                    g_flip_probe_hits, slot, cmdname, (int) cmds->asking,
+                    (int) slot_type,
+                    dwr ? (dwr->local ? "local" : "ext") : "nil",
+                    dst ? (dst->local ? "local" : "ext") : "nil",
+                    dmg ? (dmg->local ? "local" : "ext") : "nil",
+                    dim ? (dim->local ? "local" : "ext") : "nil");
     }
 
     /* if our keys belong to a local migrating/importing slot, all keys must exist */
@@ -2384,6 +2436,45 @@ void narrowLocalAndAddExternal(RedisRaftCtx *rr, raft_entry_t *entry, RaftReq *r
         goto fail;
     }
 
+    /* AqRaft 2026-11-20 FIX 2: NARROW must be monotonic.
+     *
+     * The assignment below sets local_sg's range unconditionally and re-points
+     * stable_slots_map across all of it. Under --mode deep, rounds overlap, so
+     * their NARROWs can commit or be re-driven out of order; a late one carrying
+     * an older, WIDER lo then re-claims slots this donor has already handed over.
+     * stable_slots_map[] points back at the local group, write_redirect_slots_map[]
+     * is nil for them (the hand-over cleared it, correctly), and the donor resumes
+     * executing writes for a range the recipient already owns -- the same end state
+     * as the clobber fixed above, reached by a different route.
+     *
+     * Measured in the crash suite, S11 (kill after RECP_DURABLE, which triggers the
+     * re-drive that inverts the order):
+     *   19:37:37.070  NARROW applied: local now 1364:5460   (rounds 0 and 1 handed over)
+     *   19:37:39.013  NARROW applied: local now  682:5460   <- round 0's, applied LATE
+     *   19:37:39.014  AQ-FLIP-ESCAPE slot=833 wr=nil stable=local
+     * All 114 escapes fell in 682..1363, the range re-claimed by that second line.
+     * Pairwise serializes the rounds so the order cannot invert: 8/8 there, and this
+     * is the only deep scenario still failing once the clobber is fixed.
+     *
+     * A NARROW can only ever shrink this donor. One whose range is not a subset of
+     * what we hold now has been superseded, so applying it would undo a completed
+     * hand-over: treat it as the no-op it should be. This cannot drop a real
+     * hand-over -- that one strictly shrinks the range and still applies. */
+    if (local_sg->slot_ranges_num == 1 &&
+        ((unsigned int) lo < local_sg->slot_ranges[0].start_slot ||
+         (unsigned int) hi > local_sg->slot_ranges[0].end_slot)) {
+        LOG_NOTICE("NARROW: ignoring superseded narrow %ld:%ld (local is already %u:%u) "
+                   "-- a later round has handed over more than this entry knows",
+                   lo, hi, local_sg->slot_ranges[0].start_slot,
+                   local_sg->slot_ranges[0].end_slot);
+        ShardGroupFree(ext_sg);
+        if (req) {
+            RedisModule_ReplyWithSimpleString(req->ctx, "OK");
+            RaftReqFree(req);
+        }
+        return;
+    }
+
     /* Clear slot maps for ALL slots local_sg owned BEFORE the narrow, and for
      * all slots ext_sg will claim. Then we'll re-populate from the narrowed
      * local + the new external sg. Other shardgroups (sg2, sg3) keep their
@@ -2431,6 +2522,31 @@ void narrowLocalAndAddExternal(RedisRaftCtx *rr, raft_entry_t *entry, RaftReq *r
      * dangled (use-after-free in validateRaftRedisCommandArray on the next
      * command for an earlier round's slot) and the earlier slots lost their
      * owner. */
+    /* AqRaft 2026-11-20 FIX: carry the write-redirect of rounds that are already
+     * WRITE_FLIPped but not yet narrowed across the re-narrow below.
+     *
+     * The clear loop drops every slot-map pointer to `existing` before freeing it
+     * (necessary: they dangled). But write_redirect_slots_map[] is the Patch 13
+     * early-redirect, and under --mode deep the donor has LATER rounds already
+     * flipped and still in flight when this round narrows. Clearing their entry
+     * un-flips them: getSlotShardGroup stops returning the external recipient sg,
+     * the slot falls back to stable_slots_map (still local, SLOTRANGE_TYPE_STABLE),
+     * and the donor EXECUTES writes for a range it has already handed away. Those
+     * writes are never shipped -- the RDMA block list was frozen at FLIP -- so the
+     * recipient's merged copy is stale while reporting itself authoritative.
+     *
+     * Measured (2026-11-19 link-disjoint, D3_r1): every AQ-FLIP-ESCAPE sat between
+     * a NARROW of an earlier range and the NARROW of its own, with wr=nil and
+     * stable=local -- e.g. redis0 narrows 682:1363 at 17:21:17.308, then executes
+     * DELs for slots 2023/1967 of the already-flipped 1364:2045. Pairwise never
+     * hits it: round N narrows before round N+1 flips, so there is no later
+     * flipped range to clobber (0 escapes in 4/4 pairwise runs, 7 and 3 in deep).
+     *
+     * Slots of the range being narrowed are NOT carried: the loop over
+     * ext_sg->slot_ranges above already cleared their redirect on purpose, since
+     * stable_slots_map now points at the external sg directly. */
+    unsigned char *wr_carry = NULL;
+
     bool renarrow = false;
     {
         ShardGroup *existing = GetShardGroupById(rr, ext_sg->id);
@@ -2457,7 +2573,14 @@ void narrowLocalAndAddExternal(RedisRaftCtx *rr, raft_entry_t *entry, RaftReq *r
                 if (si->stable_slots_map[j] == existing) si->stable_slots_map[j] = NULL;
                 if (si->migrating_slots_map[j] == existing) si->migrating_slots_map[j] = NULL;
                 if (si->importing_slots_map[j] == existing) si->importing_slots_map[j] = NULL;
-                if (si->write_redirect_slots_map[j] == existing) si->write_redirect_slots_map[j] = NULL;
+                if (si->write_redirect_slots_map[j] == existing) {
+                    /* AqRaft 2026-11-20 FIX: remember, restore after the re-add. */
+                    if (wr_carry == NULL) {
+                        wr_carry = RedisModule_Calloc(REDIS_RAFT_HASH_SLOTS, 1);
+                    }
+                    wr_carry[j] = 1;
+                    si->write_redirect_slots_map[j] = NULL;
+                }
             }
             RedisModule_DictDelC(si->shard_group_map, existing->id,
                                  strlen(existing->id), NULL);
@@ -2466,10 +2589,68 @@ void narrowLocalAndAddExternal(RedisRaftCtx *rr, raft_entry_t *entry, RaftReq *r
         }
     }
     if (ShardingInfoAddShardGroup(rr, ext_sg) != RR_OK) {
+        if (wr_carry != NULL) RedisModule_Free(wr_carry);
         LOG_WARNING("NARROW: ShardingInfoAddShardGroup(ext) failed%s",
                     renarrow ? " (re-narrow)" : "");
         /* ext_sg already freed by ShardingInfoAddShardGroup on failure. */
         goto fail;
+    }
+
+    /* AqRaft 2026-11-20 FIX: re-point the carried slots at the new entry.
+     *
+     * BUGFIX (same day): a write-redirect entry must point at a shardgroup whose
+     * slot_ranges actually COVER the slot -- validateRaftRedisCommandArray derives
+     * slot_type from slot_ranges and rejects an uncovered slot with "couldn't
+     * associate a shardgroup slot". applyWriteFlip already guards this; the first
+     * version of this restore did not, and NARROW frees and rebuilds ext_sg with
+     * only the narrowed range plus whatever the re-narrow loop carried over, so a
+     * flipped-but-unnarrowed slot could end up pointing at an entry that does not
+     * list it. Every write to that slot then failed with a JedisDataException the
+     * YCSB client does not recognise, which killed its worker threads: deep S9
+     * lost both clients 25 s into a 90 s run (8 such errors), while the same
+     * scenario before this fix, and every pairwise run, completed normally.
+     * Mirror applyWriteFlip: ensure coverage first, as metadata only -- do NOT
+     * touch stable_slots_map, so reads keep falling through to the donor. */
+    if (wr_carry != NULL) {
+        int restored = 0, added = 0;
+        for (unsigned int j = 0; j <= REDIS_RAFT_HASH_MAX_SLOT; j++) {
+            if (!wr_carry[j]) continue;
+            unsigned int lo_r = j, hi_r = j;
+            while (hi_r + 1 <= REDIS_RAFT_HASH_MAX_SLOT && wr_carry[hi_r + 1]) hi_r++;
+
+            bool covered = false;
+            for (unsigned int i = 0; i < ext_sg->slot_ranges_num; i++) {
+                if (ext_sg->slot_ranges[i].start_slot <= lo_r &&
+                    hi_r <= ext_sg->slot_ranges[i].end_slot) {
+                    covered = true;
+                    break;
+                }
+            }
+            if (!covered) {
+                ext_sg->slot_ranges = RedisModule_Realloc(
+                    ext_sg->slot_ranges,
+                    sizeof(ShardGroupSlotRange) * (ext_sg->slot_ranges_num + 1));
+                ShardGroupSlotRange *sr = &ext_sg->slot_ranges[ext_sg->slot_ranges_num];
+                sr->start_slot = lo_r;
+                sr->end_slot = hi_r;
+                sr->type = SLOTRANGE_TYPE_STABLE;
+                sr->migration_session_key = 0;
+                ext_sg->slot_ranges_num++;
+                added++;
+            }
+            for (unsigned int k = lo_r; k <= hi_r; k++) {
+                si->write_redirect_slots_map[k] = ext_sg;
+                restored++;
+            }
+            j = hi_r;
+        }
+        RedisModule_Free(wr_carry);
+        wr_carry = NULL;
+        if (restored > 0) {
+            LOG_NOTICE("NARROW: carried write-redirect for %d slot(s) of rounds "
+                       "flipped but not yet narrowed (%d range(s) added for coverage)",
+                       restored, added);
+        }
     }
 
     LOG_NOTICE("RAFT.SHARDGROUP NARROW applied: local now %ld:%ld, ext %s added (%u slot ranges)",
@@ -2636,6 +2817,7 @@ void applyWriteFlip(RedisRaftCtx *rr, raft_entry_t *entry, RaftReq *req)
 
     for (long j = lo; j <= hi; j++) {
         si->write_redirect_slots_map[j] = registered;
+        g_flipped_once[j] = 1;   /* AqRaft 2026-11-19 DIAGNOSTIC */
     }
 
     LOG_NOTICE("RAFT.SHARDGROUP WRITE_FLIP applied: write-redirect %ld..%ld -> ext %s",

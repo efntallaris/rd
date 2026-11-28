@@ -23,6 +23,7 @@
         --cli {{ redis_bin_dir }}/redis-cli
         --rounds {{ n_rounds | default(1) }}
         --mode {{ scaleout_mode | default('sequential') }}
+        --depth {{ scaleout_depth | default(2) }}
         --async-apply {{ rdma_async_apply | default('no') }}
       register: scaleout_migrate
       changed_when: true

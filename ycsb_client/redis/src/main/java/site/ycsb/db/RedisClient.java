@@ -618,6 +618,31 @@ public class RedisClient extends DB {
       this.src = src;
       this.path = path;
     }
+
+    /* AqRaft stale-read probe, part 3 (2026-11-19). The 2026-11-11 probe added
+     * `src` and `path`, which say WHICH node answered and WHICH branch chose it,
+     * but not WHAT that node claimed about its own authority. Without the flags a
+     * violation cannot be told apart from a legitimate pre-merge answer, and
+     * without an absolute clock it cannot be placed against the donor's flip and
+     * the recipient's merge (both logged in server-local wall time). Diagnosing
+     * the deep-mode failure of 2026-11-19 stalled on exactly that: the history
+     * carries only nanoTime offsets, and the best anchor available after the fact
+     * was +/-2 s against a sub-second question.
+     *
+     * flags: the answering reply's slot-meta (bit0 merged here, bit1 tombstoned
+     *        here); -1 when no GetReply produced the answer (writes).
+     * state: that reply's slot state (SLOT_STABLE / MIGRATING / MIGRATED), -1 if none. */
+    public long rflags = -1;
+    public int rstate = -1;
+
+    /** Stamp this result with the reply that produced it. Returns this. */
+    OpResult diag(GetReply g) {
+      if (g != null) {
+        this.rflags = g.flags;
+        this.rstate = g.state;
+      }
+      return this;
+    }
   }
 
   public void init() throws DBException {
@@ -1546,7 +1571,7 @@ public class RedisClient extends DB {
       instrRecordLat(SHARED_PEER[slot], System.nanoTime() - tp);
       if (rr != null && rr.value != null) {
         INSTR_COLLAPSE.incrementAndGet();
-        return new OpResult(Outcome.OK, rr.value, rr.src, "collapse");
+        return new OpResult(Outcome.OK, rr.value, rr.src, "collapse").diag(rr);
       }
       return resolveRecipientMiss(slot, key, rr, SHARED_PEER[slot]);
     }
@@ -1569,7 +1594,7 @@ public class RedisClient extends DB {
       boolean ownerIsDonor = ownerHp == null || isDonorEp(ownerHp);
       if (!ownerIsDonor) {
         // Owner is the recipient (pinned after a write redirect).
-        if (ra.value != null) return new OpResult(Outcome.OK, ra.value, ra.src, "fast-recip");
+        if (ra.value != null) return new OpResult(Outcome.OK, ra.value, ra.src, "fast-recip").diag(ra);
         return resolveRecipientMiss(slot, key, ra, ownerHp);
       }
       if (ra.state != SLOT_STABLE && ra.peer != null) {
@@ -1577,11 +1602,11 @@ public class RedisClient extends DB {
         Jedis pj = getOrOpenSafe(ra.peer);
         GetReply rb = (pj != null) ? sendGet(pj, key) : null;
         if (rb == null || !rb.ok) return new OpResult(Outcome.UNKNOWN, null);
-        if (rb.value != null) return new OpResult(Outcome.OK, rb.value, rb.src, "peer");
-        if (rb.authoritative()) return new OpResult(Outcome.OK, null, rb.src, "peer-auth-nil");
+        if (rb.value != null) return new OpResult(Outcome.OK, rb.value, rb.src, "peer").diag(rb);
+        if (rb.authoritative()) return new OpResult(Outcome.OK, null, rb.src, "peer-auth-nil").diag(rb);
       }
       if (ra.moved) return new OpResult(Outcome.UNKNOWN, null);   // -MOVED carries no value
-      return new OpResult(Outcome.OK, ra.value, ra.src, "fast-donor");
+      return new OpResult(Outcome.OK, ra.value, ra.src, "fast-donor").diag(ra);
     }
 
     // Migration path: donor + recipient GETs in parallel. The recipient's
@@ -1626,10 +1651,10 @@ public class RedisClient extends DB {
      * while the other is unavailable is not a double read. */
     if (ra == null || !ra.ok) return new OpResult(Outcome.UNKNOWN, null);
     if (rb == null || !rb.ok) return new OpResult(Outcome.UNKNOWN, null);
-    if (rb.value != null) return new OpResult(Outcome.OK, rb.value, rb.src, "par-recip");
-    if (rb.authoritative()) return new OpResult(Outcome.OK, null, rb.src, "par-auth-nil");
+    if (rb.value != null) return new OpResult(Outcome.OK, rb.value, rb.src, "par-recip").diag(rb);
+    if (rb.authoritative()) return new OpResult(Outcome.OK, null, rb.src, "par-auth-nil").diag(rb);
     if (ra == null || !ra.ok || ra.moved) return new OpResult(Outcome.UNKNOWN, null);
-    return new OpResult(Outcome.OK, ra.value, ra.src, "par-donor:rflags=" + rb.flags);
+    return new OpResult(Outcome.OK, ra.value, ra.src, "par-donor:rflags=" + rb.flags).diag(rb);
   }
 
   /** The recipient answered `rr` with no value. Final if authoritative;
@@ -1637,10 +1662,10 @@ public class RedisClient extends DB {
    *  frozen copy (the bootstrap owner) is current. */
   private OpResult resolveRecipientMiss(int slot, String key, GetReply rr, HostAndPort recipient) {
     if (rr == null || !rr.ok || rr.moved) return new OpResult(Outcome.UNKNOWN, null);
-    if (rr.authoritative()) return new OpResult(Outcome.OK, null, rr.src, "recip-auth-nil");
+    if (rr.authoritative()) return new OpResult(Outcome.OK, null, rr.src, "recip-auth-nil").diag(rr);
     HostAndPort donor = SHARED_BOOT_OWNER[slot];
     if (donor == null || donor.equals(recipient)) {
-      return new OpResult(Outcome.OK, null, rr.src, "recip-nil-nodonor");
+      return new OpResult(Outcome.OK, null, rr.src, "recip-nil-nodonor").diag(rr);
     }
     Jedis dj = getOrOpenSafe(donor);
     GetReply dr = (dj != null) ? sendGet(dj, key) : null;
@@ -1650,7 +1675,7 @@ public class RedisClient extends DB {
      * so we serve the donor's pre-migration copy. If the key was DELETED on the
      * recipient while the slot was still unmerged, that copy is a resurrected
      * value. rflags records the recipient's flags that produced this verdict. */
-    return new OpResult(Outcome.OK, dr.value, dr.src, "donorfb:rflags=" + rr.flags);
+    return new OpResult(Outcome.OK, dr.value, dr.src, "donorfb:rflags=" + rr.flags).diag(rr);
   }
 
   @Override

@@ -1,0 +1,6 @@
+arm=D3 rep=2 mode=deep rc=0
+args=-e raft_election_timeout=500 -e @/users/entall/rd/ansible/experiments/custom_scaleout_3to6/topology_spread3.yml -e ycsb_preconnect=10.10.1.4:8000,10.10.1.5:8000,10.10.1.6:8000,10.10.1.7:8001,10.10.1.8:8001,10.10.1.9:8001,10.10.1.10:8002,10.10.1.4:8002,10.10.1.5:8002 -e scaleout_depth=2
+[lin 15:33:43] OVERALL: PASS (lincheck rc=0, postcheck rc=0)
+linearizable keys=200  VIOLATING keys=0  timed-out keys=0  lost-write keys=0
+  COLD-EXCLUDED  (sg1 FLIPPING -> last donor DONE) :   7.03s   [08:30:29.524 -> 08:30:36.559]
+  FULL           (first TXN_START -> last TXN_DONE):   7.06s   [08:30:29.498 -> 08:30:36.557]

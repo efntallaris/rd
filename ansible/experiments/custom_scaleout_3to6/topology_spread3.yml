@@ -1,0 +1,132 @@
+# 3 -> 6 scale-out, 3 replicas, LINK-DISJOINT placement over 10 redis hosts (2026-11-19).
+# Pass with: INVENTORY=inventory_scale3to6_spread.ini -e @.../topology_spread3.yml
+#
+# GOAL: no two concurrent transfers share a NIC link in the same direction.
+# (Full duplex means a host may send one transfer while receiving another -- each
+# direction has its own 25 Gb/s. Section 5 of REPRODUCE.md blames *same-direction*
+# sharing: "sending its migration copy and a chain relay at the same time, in the same
+# direction on one NIC: both measured ~2x their solo time".)
+#
+# WHAT TRANSFERS. Per pair and round: the donor LEADER sends the RDMA copy to the
+# recipient leader, then the recipient chain relays store-and-forward L -> F1 -> F2.
+# Donor FOLLOWERS never send a migration copy, so co-locating them costs nothing.
+#
+# CONCURRENCY under --mode pairwise (pair-major: all rounds of A, then B, then C):
+#   (a) within a pair, round i's tail hop F1 -> F2 overlaps round i+1's D -> L and L -> F1;
+#   (b) at a pair switch, the previous pair's tail overlaps the next pair's D -> L and L -> F1.
+# Nothing else overlaps, so at most three transfers are ever in flight.
+#
+# PLACEMENT. Donors keep redis0/1/2 exactly as in topology.yml, so donor-side client
+# traffic is unchanged from the baseline. The three recipient chains are spread so that
+# in every window above, no host transmits twice and no host receives twice:
+#
+#   A  sg1 -> sg4   donor redis0   chain redis3 -> redis4 -> redis5
+#   B  sg2 -> sg5   donor redis1   chain redis6 -> redis7 -> redis8
+#   C  sg3 -> sg6   donor redis2   chain redis9 -> redis3 -> redis4
+#
+#   window              directed links in flight            TX hosts     RX hosts
+#   A round i/i+1       4->5, 0->3, 3->4                    {4,0,3}      {5,3,4}
+#   A -> B switch       4->5, 1->6, 6->7                    {4,1,6}      {5,6,7}
+#   B round i/i+1       7->8, 1->6, 6->7                    {7,1,6}      {8,6,7}
+#   B -> C switch       7->8, 2->9, 9->3                    {7,2,9}      {8,9,3}
+#   C round i/i+1       3->4, 2->9, 9->3                    {3,2,9}      {4,9,3}
+# every TX set and every RX set has no repeats -> no link carries two transfers one way.
+#
+# sg6 reuses redis3/redis4 (pair A's chain) for its F1/F2. Safe because pairwise runs A
+# to completion before C starts. NOT safe under a mode that overlaps different pairs:
+# with only 10 redis-capable hosts, 3 pairs x (1 donor leader + 3 recipients) = 12
+# transfer-active roles, so fully concurrent pairs CANNOT be made link-disjoint here.
+#
+# PORTS. Spreading frees ports: sg4 keeps 8000 (no 8003 as in topology_5replica.yml),
+# because sg4's hosts {3,4,5} are disjoint from sg1's {0,1,2}. Per host:
+#   redis3 8000+8002, redis4 8000+8002, redis5 8000, redis6..8 8001, redis9 8002,
+#   redis0..2 8000+8001+8002. Max 3 instances per host (the old 5-rep layout had 4).
+# Chain followers listen on rdma_port+1000, so redis4 holds 18777 (sg4 F1) and
+# 18779 (sg6 F2) -- distinct.
+#
+# ycsb_preconnect MUST be overridden: env.sh hardcodes ports 8000/8001/8002 of
+# redis3-5, and sg5/sg6 no longer live there. See run_spread.sh (PRE3).
+scaleout_slots_per_source: 2730
+
+raft_election_timeout: 1000
+raft_request_timeout: 100
+
+redisraft_shardgroups:
+  - id: sg1
+    role: donor
+    recipient: sg4
+    port: 8000
+    rdma_port: 17777
+    slot_config: "0:5460"
+    nodes:
+      - host: redis0
+        raft_id: 1
+      - host: redis1
+        raft_id: 2
+      - host: redis2
+        raft_id: 3
+  - id: sg2
+    role: donor
+    recipient: sg5
+    port: 8001
+    rdma_port: 17778
+    slot_config: "5461:10921"
+    nodes:
+      - host: redis1
+        raft_id: 1
+      - host: redis2
+        raft_id: 2
+      - host: redis0
+        raft_id: 3
+  - id: sg3
+    role: donor
+    recipient: sg6
+    port: 8002
+    rdma_port: 17779
+    slot_config: "10922:16383"
+    nodes:
+      - host: redis2
+        raft_id: 1
+      - host: redis0
+        raft_id: 2
+      - host: redis1
+        raft_id: 3
+  # sg4: leader redis3, chain redis3 -> redis4 -> redis5.
+  - id: sg4
+    role: recipient
+    port: 8000
+    rdma_port: 17777
+    slot_config: "0:2729"
+    nodes:
+      - host: redis3
+        raft_id: 1
+      - host: redis4
+        raft_id: 2
+      - host: redis5
+        raft_id: 3
+  # sg5: moved off redis3/4/5 onto the previously unused redis6/7/8.
+  - id: sg5
+    role: recipient
+    port: 8001
+    rdma_port: 17778
+    slot_config: "5461:8190"
+    nodes:
+      - host: redis6
+        raft_id: 1
+      - host: redis7
+        raft_id: 2
+      - host: redis8
+        raft_id: 3
+  # sg6: leader redis9; F1/F2 reuse pair A's hosts, which are idle by the time C runs.
+  - id: sg6
+    role: recipient
+    port: 8002
+    rdma_port: 17779
+    slot_config: "10922:13651"
+    nodes:
+      - host: redis9
+        raft_id: 1
+      - host: redis3
+        raft_id: 2
+      - host: redis4
+        raft_id: 3

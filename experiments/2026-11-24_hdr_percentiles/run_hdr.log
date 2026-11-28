@@ -1,0 +1,32 @@
+[hdr] cluster free at 2026-11-24T23:17:26Z
+
+########## HDR R3: 23:17:26 ##########
+[hdr] args=-e raft_election_timeout=500 -e @/users/entall/rd/ansible/experiments/custom_scaleout_3to6/topology_spread3.yml -e ycsb_preconnect=10.10.1.4:8000,10.10.1.5:8000,10.10.1.6:8000,10.10.1.7:8001,10.10.1.8:8001,10.10.1.9:8001,10.10.1.10:8002,10.10.1.4:8002,10.10.1.5:8002 -e scaleout_depth=2 -e ycsb_measurementtype=timeseries+hdrhistogram -e ycsb_hdr_percentiles=50,90,95,99,99.9,99.99 -e ycsb_hdr_fileoutput=true
+[setup 23:17:31] setting up:
+  ycsb       missing or out of date on: ycsb0 ycsb1
+[setup 23:17:31] == YCSB client (maven build on ycsb hosts, a few min)
+PLAY RECAP *********************************************************************
+ycsb0                      : ok=16   changed=8    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+ycsb1                      : ok=16   changed=8    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+[setup 23:19:17] == workload files -> ycsb hosts
+[setup 23:19:22] cluster ready
+---- R3 ----
+[hdr]   arm=R3 rc=0
+[hdr]   args=-e raft_election_timeout=500 -e @/users/entall/rd/ansible/experiments/custom_scaleout_3to6/topology_spread3.yml -e ycsb_preconnect=10.10.1.4:8000,10.10.1.5:8000,10.10.1.6:8000,10.10.1.7:8001,10.10.1.8:8001,10.10.1.9:8001,10.10.1.10:8002,10.10.1.4:8002,10.10.1.5:8002 -e scaleout_depth=2 -e ycsb_measurementtype=timeseries+hdrhistogram -e ycsb_hdr_percentiles=50,90,95,99,99.9,99.99 -e ycsb_hdr_fileoutput=true
+[hdr]   [lin 23:26:14] OVERALL: PASS (lincheck rc=0, postcheck rc=0)
+[hdr]     COLD-EXCLUDED  (sg1 FLIPPING -> last donor DONE) :   7.08s   [16:23:20.119 -> 16:23:27.194]
+[hdr]     FULL           (first TXN_START -> last TXN_DONE):   7.09s   [16:23:20.099 -> 16:23:27.190]
+[hdr]   percentile lines=36   hdr interval logs=6
+
+########## HDR NR: 23:26:14 ##########
+[hdr] args=-e raft_election_timeout=500 -e @/users/entall/rd/ansible/experiments/custom_scaleout_3to6/topology_norepl.yml -e ycsb_preconnect=10.10.1.4:8000,10.10.1.7:8001,10.10.1.10:8002 -e scaleout_depth=2 -e ycsb_measurementtype=timeseries+hdrhistogram -e ycsb_hdr_percentiles=50,90,95,99,99.9,99.99 -e ycsb_hdr_fileoutput=true
+[setup 23:26:19] cluster ready (redis, redisraft, ycsb, workloads, lincheck present and built from the current source)
+---- NR ----
+[hdr]   arm=NR rc=0
+[hdr]   args=-e raft_election_timeout=500 -e @/users/entall/rd/ansible/experiments/custom_scaleout_3to6/topology_norepl.yml -e ycsb_preconnect=10.10.1.4:8000,10.10.1.7:8001,10.10.1.10:8002 -e scaleout_depth=2 -e ycsb_measurementtype=timeseries+hdrhistogram -e ycsb_hdr_percentiles=50,90,95,99,99.9,99.99 -e ycsb_hdr_fileoutput=true
+[hdr]   [lin 23:32:16] OVERALL: PASS (lincheck rc=0, postcheck rc=0)
+[hdr]     COLD-EXCLUDED  (sg1 FLIPPING -> last donor DONE) :   6.99s   [16:29:31.055 -> 16:29:38.043]
+[hdr]     FULL           (first TXN_START -> last TXN_DONE):   6.85s   [16:29:31.025 -> 16:29:37.876]
+[hdr]   percentile lines=36   hdr interval logs=6
+
+[hdr] finished 2026-11-24T23:32:16Z

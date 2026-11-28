@@ -1,0 +1,35 @@
+/usr/bin/java  -classpath /users/entall/ycsb_client/conf:/users/entall/ycsb_client/lib/HdrHistogram-2.1.12.jar:/users/entall/ycsb_client/lib/core-0.18.0-SNAPSHOT.jar:/users/entall/ycsb_client/lib/htrace-core4-4.1.0-incubating.jar:/users/entall/ycsb_client/lib/jackson-core-asl-1.9.4.jar:/users/entall/ycsb_client/lib/jackson-mapper-asl-1.9.4.jar:/users/entall/ycsb_client/redis-binding/lib/commons-pool2-2.4.2.jar:/users/entall/ycsb_client/redis-binding/lib/jedis-2.9.0.jar:/users/entall/ycsb_client/redis-binding/lib/redis-binding-0.18.0-SNAPSHOT.jar site.ycsb.Client -load -db site.ycsb.db.RedisClient -p redis.host=redis0 -p redis.port=8000 -p redis.cluster=true -P /users/entall/rd/workloads/workloadb_lin_quick_uniform -p maxexecutiontime=0 -p status.interval=10 -s -p insertstart=0 -p insertcount=150000 -threads 100
+Command line: -load -db site.ycsb.db.RedisClient -p redis.host=redis0 -p redis.port=8000 -p redis.cluster=true -P /users/entall/rd/workloads/workloadb_lin_quick_uniform -p maxexecutiontime=0 -p status.interval=10 -s -p insertstart=0 -p insertcount=150000 -threads 100
+YCSB Client 0.18.0-SNAPSHOT
+
+Loading workload...
+Starting test.
+2026-11-25 01:17:16:561 0 sec: 0 operations; est completion in 0 second 
+DBWrapper: report latency for each error is false and specific error codes to track for latency are: []
+2026-11-25 01:17:26:500 9 sec: 150000 operations; 15019.53 current ops/sec; [CLEANUP: Count=100, Max=4419, Min=446, Avg=1770.14, 50=1712, 90=2613, 99=3605, 99.9=4419, 99.99=4419] [INSERT: Count=150000, Max=130623, Min=417, Avg=6212.48, 50=5431, 90=8855, 99=10223, 99.9=51743, 99.99=94143] 
+[OVERALL], RunTime(ms), 9986
+[OVERALL], Throughput(ops/sec), 15021.029441217705
+[TOTAL_GCS_G1_Young_Generation], Count, 9
+[TOTAL_GC_TIME_G1_Young_Generation], Time(ms), 129
+[TOTAL_GC_TIME_%_G1_Young_Generation], Time(%), 1.2918085319447226
+[TOTAL_GCS_G1_Old_Generation], Count, 0
+[TOTAL_GC_TIME_G1_Old_Generation], Time(ms), 0
+[TOTAL_GC_TIME_%_G1_Old_Generation], Time(%), 0.0
+[TOTAL_GCs], Count, 9
+[TOTAL_GC_TIME], Time(ms), 129
+[TOTAL_GC_TIME_%], Time(%), 1.2918085319447226
+[CLEANUP], Operations, 100
+[CLEANUP], AverageLatency(us), 1770.14
+[CLEANUP], MinLatency(us), 446
+[CLEANUP], MaxLatency(us), 4419
+[CLEANUP], 50thPercentileLatency(us), 1712
+[CLEANUP], 95thPercentileLatency(us), 2965
+[CLEANUP], 99thPercentileLatency(us), 3605
+[INSERT], Operations, 150000
+[INSERT], AverageLatency(us), 6212.476786666667
+[INSERT], MinLatency(us), 417
+[INSERT], MaxLatency(us), 130623
+[INSERT], 50thPercentileLatency(us), 5431
+[INSERT], 95thPercentileLatency(us), 9199
+[INSERT], 99thPercentileLatency(us), 10223
+[INSERT], Return=OK, 150000

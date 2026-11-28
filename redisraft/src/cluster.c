@@ -630,6 +630,44 @@ void ShardingInfoRDBSave(RedisModuleIO *rdb)
     for (int i = 0; i < REDIS_RAFT_HASH_SLOTS; i++) {
         RedisModule_SaveUnsigned(rdb, si->max_importing_term[i]);
     }
+
+    /* AqRaft 2026-11-20 FIX 3: persist write_redirect_slots_map[].
+     *
+     * It is the Patch 13 early-redirect: a slot flipped to the recipient answers
+     * -MOVED on writes. It was derived state held only in memory, and nothing wrote
+     * it here -- while ShardingInfoRDBLoad calls ShardingInfoReset, which zeroes all
+     * four slot maps. So a node that reloaded a snapshot mid-migration came back
+     * having silently forgotten every flip: stable_slots_map still pointed at the
+     * local group for those slots, and the donor resumed executing writes for ranges
+     * the recipient already owned. That is the same end state as the two NARROW bugs
+     * fixed on 2026-11-20, reached by a third route; it was not exercised by the crash
+     * suite only because no node reloads an RDB inside those run windows.
+     *
+     * Saved as (start, end, shardgroup-id) runs after the shard groups, so the load
+     * can resolve each id against the groups it has already added. Note this changes
+     * the snapshot format: every node must run the same build, which the harness
+     * guarantees (setup_cluster.sh hashes redisraft/src and redistributes to all of
+     * them together). */
+    unsigned int wr_runs = 0;
+    for (int i = 0; i < REDIS_RAFT_HASH_SLOTS;) {
+        ShardGroup *sg = si->write_redirect_slots_map[i];
+        if (sg == NULL) { i++; continue; }
+        int j = i;
+        while (j < REDIS_RAFT_HASH_SLOTS && si->write_redirect_slots_map[j] == sg) j++;
+        wr_runs++;
+        i = j;
+    }
+    RedisModule_SaveUnsigned(rdb, wr_runs);
+    for (int i = 0; i < REDIS_RAFT_HASH_SLOTS;) {
+        ShardGroup *sg = si->write_redirect_slots_map[i];
+        if (sg == NULL) { i++; continue; }
+        int j = i;
+        while (j < REDIS_RAFT_HASH_SLOTS && si->write_redirect_slots_map[j] == sg) j++;
+        RedisModule_SaveUnsigned(rdb, (unsigned int) i);
+        RedisModule_SaveUnsigned(rdb, (unsigned int) (j - 1));
+        RedisModule_SaveStringBuffer(rdb, sg->id, strlen(sg->id));
+        i = j;
+    }
 }
 
 /* Load ShardingInfo from RDB. This gets invoked by rdbLoadSnapshotInfo which uses a
@@ -685,6 +723,31 @@ void ShardingInfoRDBLoad(RedisModuleIO *rdb)
 
     for (int i = 0; i < REDIS_RAFT_HASH_SLOTS; i++) {
         si->max_importing_term[i] = (raft_term_t) RedisModule_LoadUnsigned(rdb);
+    }
+
+    /* AqRaft 2026-11-20 FIX 3: restore write_redirect_slots_map[] (see RDBSave).
+     * The shard groups are already added above, so each id resolves. A run whose
+     * group is absent is skipped rather than asserted: the flip is advisory state,
+     * and losing one is exactly the bug above, not a reason to refuse the load. */
+    unsigned int wr_runs = (unsigned int) RedisModule_LoadUnsigned(rdb);
+    unsigned int wr_restored = 0, wr_dropped = 0;
+    for (unsigned int r = 0; r < wr_runs; r++) {
+        unsigned int lo = (unsigned int) RedisModule_LoadUnsigned(rdb);
+        unsigned int hi = (unsigned int) RedisModule_LoadUnsigned(rdb);
+        size_t id_len;
+        char *id = RedisModule_LoadStringBuffer(rdb, &id_len);
+        ShardGroup *sg = (id != NULL) ? GetShardGroupById(rr, id) : NULL;
+        if (id != NULL) RedisModule_Free(id);
+        if (sg == NULL) { wr_dropped++; continue; }
+        if (hi >= REDIS_RAFT_HASH_SLOTS) hi = REDIS_RAFT_HASH_SLOTS - 1;
+        for (unsigned int j = lo; j <= hi; j++) {
+            si->write_redirect_slots_map[j] = sg;
+        }
+        wr_restored++;
+    }
+    if (wr_runs > 0) {
+        LOG_NOTICE("ShardingInfo RDB load: restored %u write-redirect run(s), dropped %u "
+                   "(unknown shardgroup)", wr_restored, wr_dropped);
     }
 }
 
